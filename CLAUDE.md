@@ -848,8 +848,8 @@ binderscout install --tool all               # install all current-generation to
 # NOTE: `all` includes the AF3 *environment* (since v2.0.3, ported from master 1.0.6): it
 # only clones the public repo and builds it. AF3's WEIGHTS are gated -- you request them from
 # Google DeepMind yourself -- and until they are in place `evaluate.sh` resolves them up front
-# and skips AF3 BY NAME (it no longer fails after hours of other engines). TmProt is not in
-# `all`. With AF3 skipped the default `--min-engines 3` gate cannot be met: every design is
+# and skips AF3 BY NAME (it no longer fails after hours of other engines). TmProt IS in
+# `all` (standard since 2026-11-22). With AF3 skipped the default `--min-engines 3` gate cannot be met: every design is
 # ranked last and the report says so; pass `--min-engines 2` or put the weights in place.
 binderscout install --tool mosaic            # install one tool
 binderscout install --tool all --yes --skip-examples  # non-interactive (CI)
@@ -867,8 +867,8 @@ binderscout install --tool bindcraft2        # install BindCraft 2 (eighth tool)
 # --bc2-source overrides with a .zip, a directory or another git URL (or export $BINDCRAFT2_SOURCE).
 binderscout install --tool esmfold2          # install ESMFold2 refolder individually (default engine; also in --tool all)
 binderscout install --tool soluprot          # install SoluProt screen alone (also in --tool all; x86 + aarch64)
-binderscout install --tool tmprot            # install the TmProt melting-temperature screen (opt-in,
-                                             # NOT in --tool all; GPL-3.0, cloned not vendored)
+binderscout install --tool tmprot            # install the TmProt melting-temperature screen (standard:
+                                             # in --tool all; GPL-3.0, cloned not vendored)
 binderscout install --verify --tool all      # audit what is on disk and exit; installs nothing
                                              # (tools built against another commit show as STALE)
 binderscout install --repair --stale --tool all  # rebuild the STALE ones; plain --repair does not

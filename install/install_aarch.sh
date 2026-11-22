@@ -231,7 +231,7 @@ DO_PROTEINA_COMPLEXA=false  # opt-in via --tool proteina-complexa. Deprecated he
 DO_ESMFOLD2=false       # in --tool all (default refold engine) (lightweight 4th refold engine; no gated weights)
 DO_SOLUPROT=false       # in --tool all (sequence-only E. coli solubility screen; source-builds scikit-learn 0.20.4 + USEARCH v12, uses the --no_tmhmm model)
 DO_PROTENIX=false        # opt-in (--tool protenix / --second-engine protenix): never in --tool all; needs a C compiler and an accepted licence
-DO_TMPROT=false         # opt-in: sequence-only melting-temperature screen. GPL-3.0, so cloned
+DO_TMPROT=false         # in `--tool all`: sequence-only melting-temperature screen. GPL-3.0, so cloned
                         # and installed editable rather than vendored. Advisory only -- it has
                         # no filter mode, because Tm predictors are out of domain on hyperstable
                         # de novo miniproteins.
@@ -272,7 +272,7 @@ TOOL_REGISTRY=(
     "DO_ESMFOLD2|ESMFold2|install_esmfold2|true|DEFAULT refold engine -- the cross-engine gate needs 3 engines (conda)"
     "DO_PROTENIX|Protenix|install_protenix|false|Protenix v1.x refold engine, opt-in replacement for AF3 as the second engine (conda; Apache-2.0 v1.x, ~2 GB weights, needs a C compiler)"
     "DO_SOLUPROT|SoluProt|install_soluprot|false|Sequence-only E. coli solubility screen, pre-refold (conda, Python 3.7; source-builds USEARCH)"
-    "DO_TMPROT|TmProt|install_tmprot|false|Sequence-only melting-temperature screen, advisory only (conda; GPL-3.0, not redistributed)"
+    "DO_TMPROT|TmProt|install_tmprot|true|Sequence-only melting-temperature screen, advisory only (conda; GPL-3.0, not redistributed)"
 )
 
 # ─── Argument Parsing ─────────────────────────────────────────────────────────
@@ -299,7 +299,11 @@ while [[ $# -gt 0 ]]; do
                     # GPU work too; that filter mode was removed 2026-09-28.) On this
                     # platform it also source-builds scikit-learn 0.20.4 and USEARCH
                     # v12, so `all` now requires a C/C++ toolchain.
-                    DO_SOLUPROT=true ;;
+                    DO_SOLUPROT=true
+                    # TmProt is standard too (owner decision 2026-11-22): an advisory Tm
+                    # column, never a filter. GPL-3.0, so cloned and installed, never
+                    # redistributed. NOT yet run on aarch64 hardware: see CHANGELOG.
+                    DO_TMPROT=true ;;
                 bindcraft)
                     DO_BINDCRAFT=true ;;
                 boltzgen)
@@ -1517,7 +1521,7 @@ select_tools_interactive() {
 
     # Explicit, and load-bearing. Without it the function's exit status is that
     # of the last `[[ ... ]] && echo`, which is 1 whenever the LAST tool in the
-    # registry is unselected -- the default, since TmProt is opt-in. The old
+    # registry is unselected. The old
     # menu had the same shape and it never mattered, because nobody checked the
     # return. Adding `select_tools_interactive || exit 1` at the call site (to
     # honour the EOF refusal above) would otherwise turn that latent quirk into

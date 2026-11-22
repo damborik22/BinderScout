@@ -13,6 +13,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **TmProt is standard: `--tool all` now installs it, on both platforms.** It was opt-in. It stays an advisory
+  label (`tmprot_*` columns); it never filters or ranks, and `evaluate.sh` still runs it only when the
+  `binder-eval-tmprot` env exists. TmProt is GPL-3.0, so it is cloned and installed, never redistributed
+  with this MIT repository. The interactive menu now offers it ticked. Not verified: a full `--tool all`
+  install of TmProt on aarch64 hardware (the installer path exists; nobody ran it there for this change).
+
 ### Added
 
 - **An opt-in second refold engine: Protenix v1.x can hold the slot AF3 holds. AF3 stays the default.**

@@ -254,7 +254,7 @@ DO_AF3=false            # in --tool all (runs on 24 GB GPUs; builds the env only
 DO_ESMFOLD2=false       # default refold engine (included in --tool all; lightweight, no gated weights)
 DO_SOLUPROT=false       # in --tool all (sequence-only E. coli solubility screen; needs a C/C++ toolchain for the USEARCH v12 source build)
 DO_PROTENIX=false        # opt-in (--tool protenix / --second-engine protenix): never in --tool all; needs a C compiler and an accepted licence
-DO_TMPROT=false         # opt-in: sequence-only melting-temperature screen (GPL-3.0, not redistributed)
+DO_TMPROT=false         # in `--tool all`: sequence-only melting-temperature screen (GPL-3.0, not redistributed)
 
 # The one list. Every per-tool loop derives from this, in install order.
 #
@@ -288,7 +288,7 @@ TOOL_REGISTRY=(
     "DO_ESMFOLD2|ESMFold2|install_esmfold2|true|DEFAULT refold engine -- the cross-engine gate needs 3 engines (conda)"
     "DO_PROTENIX|Protenix|install_protenix|false|Protenix v1.x refold engine, opt-in replacement for AF3 as the second engine (conda; Apache-2.0 v1.x, ~2 GB weights, needs a C compiler)"
     "DO_SOLUPROT|SoluProt|install_soluprot|false|Sequence-only E. coli solubility screen, pre-refold (conda, Python 3.7)"
-    "DO_TMPROT|TmProt|install_tmprot|false|Sequence-only melting-temperature screen, advisory only (conda; GPL-3.0, not redistributed)"
+    "DO_TMPROT|TmProt|install_tmprot|true|Sequence-only melting-temperature screen, advisory only (conda; GPL-3.0, not redistributed)"
 )
 
 # Note: legacy RFAA support was removed entirely (see CHANGELOG).
@@ -316,6 +316,10 @@ while [[ $# -gt 0 ]]; do
                     # Costs a Python 3.7 env and a USEARCH source build (needs a
                     # C/C++ toolchain) -- see the preflight footprint table.
                     DO_SOLUPROT=true
+                    # TmProt is standard too (owner decision 2026-11-22): the sequence-only
+                    # melting-temperature screen adds an advisory Tm column, never a filter.
+                    # It is GPL-3.0, so it is cloned and installed, never redistributed.
+                    DO_TMPROT=true
                     # Every refold engine by default. AF3's weights are gated, but install_af3
                     # only BUILDS the env and then prints where to request them -- it does not
                     # fetch them and does not fail without them. Leaving it out gave a fresh

@@ -228,3 +228,12 @@ def test_both_installers_accept_verify(path):
     assert "VERIFY_ONLY=false" in text, f"{path.name} has no --verify mode flag"
     assert re.search(r"^\s+--verify\)", text, re.M), f"{path.name} does not parse --verify"
     assert "verify_selected_tools" in text, f"{path.name} never runs the verification"
+
+
+@pytest.mark.parametrize("path", [X86, ARM], ids=lambda p: p.name)
+def test_tool_all_selects_tmprot(path):
+    """TmProt is standard (owner decision 2026-11-22): `--tool all` must select it."""
+    text = path.read_text()
+    m = re.search(r"\n\s+all\)\n(.*?)\n\s+bindcraft\)", text, re.S)
+    assert m, f"{path.name}: could not find the `--tool all` case block"
+    assert "DO_TMPROT=true" in m.group(1), f"{path.name}: `--tool all` no longer selects TmProt"
