@@ -22,10 +22,10 @@ name: binder-eval-tmprot
 # `binderscout install --tool tmprot` clones it and installs it editable, the
 # same posture the GPLv3 USEARCH binaries were moved to.
 #
-# Pinning note: upstream publishes no release tags and has no main/master
-# branch — its only ref is `tmprot-development`. TMPROT_COMMIT in install.sh
-# therefore pins a development-branch commit rather than a release, which is
-# worth re-checking when upstream tags a version.
+# Pinning note: TMPROT_BRANCH / TMPROT_COMMIT in install.sh and install_aarch.sh pin the
+# upstream release tag v1.0.1. The earlier pin was a development-branch commit that no
+# longer exists upstream (a fresh clone could not check it out), so both installers were
+# repinned. Re-check when upstream tags a newer version.
 #
 # The production ESM2-LoRA weights ship inside the tmprot-1.0 package, so there
 # is no gated download and no separate weights step.

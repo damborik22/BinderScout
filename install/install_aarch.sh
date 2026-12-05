@@ -118,8 +118,8 @@ ATOMWORKS_VERSION="2.2.1"
 HAIKU_VERSION="0.0.15"
 
 TMPROT_REPO="https://github.com/loschmidt/TmProt.git"
-TMPROT_BRANCH="tmprot-development"
-TMPROT_COMMIT="02d4c12b39ffae8a6cde64a401210390ea9cb23f"
+TMPROT_BRANCH="v1.0.1"   # release tag; the former pin was a commit that no longer exists upstream
+TMPROT_COMMIT="5f35209034f9cfc8a30d6a5ca1a91224f1b7e4d8"
 TMPROT_DIR="${BINDERSCOUT_DIR}/TmProt"
 
 # aarch64: VALIDATED on GB10/sm_121 — jax-cuda13 0.11.1 takes the GPU, biotraj

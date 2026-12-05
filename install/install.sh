@@ -167,8 +167,8 @@ TMPROT_REPO="https://github.com/loschmidt/TmProt.git"
 # Upstream publishes no release tags and has no main/master branch -- its only
 # ref is `tmprot-development`. This pins a commit on that branch; re-check when
 # upstream tags a version.
-TMPROT_BRANCH="tmprot-development"
-TMPROT_COMMIT="02d4c12b39ffae8a6cde64a401210390ea9cb23f"
+TMPROT_BRANCH="v1.0.1"   # release tag; the former pin was a commit that no longer exists upstream
+TMPROT_COMMIT="5f35209034f9cfc8a30d6a5ca1a91224f1b7e4d8"
 TMPROT_DIR="${BINDERSCOUT_DIR}/TmProt"
 AF3_COMMIT="fd39d2c5dcaadfc7333c3466951b27563fa7d6fa"  # v3.0.3.dev, compatible with the v3.0.2 weights
 AF3_DIR="${BINDERSCOUT_DIR}/alphafold3"
