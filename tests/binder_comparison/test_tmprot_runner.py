@@ -58,6 +58,22 @@ def test_parses_tm_and_maps_back_by_id(tmp_path):
     assert tms == [61.0, 44.25, 78.5], "results were not mapped back to input order"
 
 
+def test_parses_the_real_tab_separated_crlf_output(tmp_path):
+    """TmProt v1.0.1 writes a TAB-separated file with CRLF line ends under a ``.csv`` name
+    (captured from a live run on aarch64); the parser once assumed commas and refused it."""
+    ids = make_fasta_ids(SEQS)
+    p = tmp_path / "input.csv"
+    p.write_bytes(
+        (
+            "Rank\tID\tPredicted Tm [°C]\tThermostable\r\n"
+            f"1\t{ids[2]}\t81.35\tYes\r\n"
+            f"2\t{ids[0]}\t55.48\tNo\r\n"
+            f"3\t{ids[1]}\t48.3\tNo\r\n"
+        ).encode()
+    )
+    assert _parse_tmprot_output(p, ids) == [55.48, 48.3, 81.35]
+
+
 def test_missing_prediction_becomes_none_not_zero(tmp_path):
     """A dropped sequence must not read as a 0 °C melting temperature."""
     ids = make_fasta_ids(SEQS)

@@ -16,7 +16,7 @@ and must stay out of ``rank_designs``.
 installer fetches and builds it rather than vendoring it — the same posture the
 USEARCH binaries were moved to.
 
-Output of the tool itself is ``Rank, ID, Predicted Tm [C], Thermostable``,
+Output of the tool itself is a tab-separated ``Rank, ID, Predicted Tm [C], Thermostable`` table,
 keyed by FASTA header and sorted by rank. ``report.py::_attach_tmprot_results``
 joins on ``sequence``, so this module owns the remapping.
 """
@@ -65,7 +65,11 @@ def _parse_tmprot_output(csv_path: Path, ids: list[str]) -> list[float | None]:
     """
     by_id: dict[str, float | None] = {}
     with Path(csv_path).open(newline="") as fh:
-        reader = csv.DictReader(fh)
+        # TmProt v1.0.1 writes a TAB-separated file (CRLF line ends) under a .csv name; an
+        # earlier assumption of commas refused it. Take the delimiter from the header line.
+        first = fh.readline()
+        fh.seek(0)
+        reader = csv.DictReader(fh, delimiter="\t" if "\t" in first else ",")
         headers = {(h or "").strip().lower(): h for h in (reader.fieldnames or [])}
         tm_key = next((headers[c] for c in _TM_COLUMN_CANDIDATES if c in headers), None)
         id_key = headers.get("id")
