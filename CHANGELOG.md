@@ -18,8 +18,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **TmProt is standard: `--tool all` now installs it, on both platforms.** It was opt-in. It stays an advisory
   label (`tmprot_*` columns); it never filters or ranks, and `evaluate.sh` still runs it only when the
   `binder-eval-tmprot` env exists. TmProt is GPL-3.0, so it is cloned and installed, never redistributed
-  with this MIT repository. The interactive menu now offers it ticked. Not verified: a full `--tool all`
-  install of TmProt on aarch64 hardware (the installer path exists; nobody ran it there for this change).
+  with this MIT repository. The interactive menu now offers it ticked. Verified on aarch64 (GB10, 2026-12-05)
+  by installing only TmProt from a clean copy of this branch and screening 3 sequences (3/3 scored, under a
+  GPU memory cap); that check found the two defects listed under Fixed below. Not run: a full `--tool all`
+  install on aarch64, and the x86_64 install of the repinned TmProt.
 
 ### Added
 
@@ -110,7 +112,25 @@ confirmed by the owner. Protenix fits the 24 GB card class that ESMFold2 already
 
 ### Fixed
 
-_Nothing yet._
+- **TmProt could not be installed from a clean clone.** Both installers pinned a commit (`02d4c12`) that is
+  not in upstream, so the checkout failed ("reference is not a tree") and `--tool tmprot`, now part of
+  `--tool all`, failed with it. Both now pin the upstream `v1.0.1` release tag (`5f35209`). The earlier pin
+  was a development-branch commit; the v1.0.1 weights were not compared with it, so a Tm from this install
+  is not guaranteed to equal one from an older install.
+- **`screen-tmprot` refused TmProt's own output.** TmProt v1.0.1 writes a tab-separated, CRLF file under a
+  `.csv` name and the parser assumed commas, so the screen failed after the prediction had run. The delimiter
+  is now read from the header line. The old test fixture wrote commas, which is why nothing caught it; the new
+  test is built from a captured run.
+
+### Evaluated, not adopted
+
+- **tmol (Rosetta energy on the GPU) as a second interface-energy score.** On two targets (PD-L1, IL7R; 162
+  designs, Boltz-2 complexes regenerated at one sample) its relaxed cross-chain energy tracks PyRosetta
+  interface dG (Spearman 0.94 and 0.79) and does not beat it: macro AUC 0.652 against 0.680, paired
+  difference -0.028, 95% interval [-0.074, +0.018]. Neither beats Boltz-2 ipTM (0.731), and no score ranks
+  affinity among binders consistently. Relaxation is required, tmol was not faster at ~300 residues on a
+  GB10, and its licence terms are unresolved. Nothing was added to the pipeline. Two targets, one pool: a
+  single-pool hypothesis. Full record: `Evaluator/docs/tmol_interface_energy_benchmark.md`.
 
 ## [2.0.3] — 2026-11-03
 
