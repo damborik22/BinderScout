@@ -498,7 +498,16 @@ class ProtenixAdapter:
             extra["sample_fallbacks"] = dict(self.sample_fallbacks)
         return extra
 
+    def adopt_prior_settings(self, settings: dict) -> None:
+        """On ``--resume``: keep the fallback records of designs that were scored earlier and are skipped now."""
+        prior = settings.get("sample_fallbacks")
+        if isinstance(prior, dict):
+            self.sample_fallbacks.update(prior)
+
     def predict_one(self, *, query_id, binder_seq, target_seq, target_msa_path, work_dir, num_seeds, num_samples):
+        # A design run again starts with a clean record; it is set below only if it falls back again.
+        self.sample_fallbacks.pop(query_id, None)
+
         def attempt(samples: int) -> dict:
             # Looked up at call time on purpose: the model seam tests replace.
             return _predict_one(

@@ -83,7 +83,8 @@ confirmed by the owner. Protenix fits the 24 GB card class that ESMFold2 already
   27 GiB); 1 sample succeeded at 20.8 GiB. `refold-protenix` therefore retries a design that fails with an out-of-memory
   error ONCE at 1 sample, in a fresh process, and records it under `settings.sample_fallbacks` in `refold_run_info.json`
   (and warns on stderr). Any other failure, and an out-of-memory at 1 sample, still fail the design. Those designs are
-  scored from 1 sample, the setting that was benchmarked. A later `--resume` run overwrites the sidecar record.
+  scored from 1 sample, the setting that was benchmarked. A `--resume` run keeps the record of the designs it skips
+  (see Fixed below).
 - **This is a hypothesis, not a result:** four targets, one pool (Adaptyv and ProteinBase are one dataset),
   and single-pool effects have been retracted before in this project. Scores from different panels are not on
   one scale; compare ranks and means only between reports that name the same panel.
@@ -121,6 +122,12 @@ confirmed by the owner. Protenix fits the 24 GB card class that ESMFold2 already
   `.csv` name and the parser assumed commas, so the screen failed after the prediction had run. The delimiter
   is now read from the header line. The old test fixture wrote commas, which is why nothing caught it; the new
   test is built from a captured run.
+
+- **`--resume` no longer erases the Protenix fallback record.** The sidecar (`refold_run_info.json`) was rewritten
+  from scratch on resume, so designs scored from 1 sample after an out-of-memory fallback in an earlier run lost
+  `settings.sample_fallbacks` and read as full-sample results. The driver now offers an optional
+  `adopt_prior_settings` hook, the Protenix adapter keeps the records of the designs a resume skips, and a design
+  that is run again starts with a clean record.
 
 ### Evaluated, not adopted
 

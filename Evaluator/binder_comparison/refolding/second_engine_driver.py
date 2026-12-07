@@ -239,6 +239,10 @@ def refold_batch(
         target_msa_path.write_text(target_msa)
         print(f"[{name}] Target MSA loaded: {target_msa.count('>')} sequences, {len(target_msa)} bytes")
 
+    if skip_indices:
+        # A resume rewrites the sidecar: carry what the skipped designs recorded.
+        _adopt_prior_settings(adapter, out_dir)
+
     run_info = {
         "engine": name,
         "engine_version": adapter.engine_version(),
@@ -375,6 +379,24 @@ def _apply_settings(adapter: EngineAdapter, run_info: dict) -> None:
         raise TypeError(f"{adapter.name}: run_info_extra() must return a dict, got {type(settings).__name__}")
     json.dumps(settings)  # a value that cannot be serialised fails here
     run_info["settings"] = settings
+
+
+def _adopt_prior_settings(adapter: EngineAdapter, out_dir: Path) -> None:
+    """Hand an adapter the ``settings`` an earlier run left in ``refold_run_info.json``.
+
+    Optional adapter hook ``adopt_prior_settings(settings: dict)``. A ``--resume`` run skips the designs already
+    scored and then rewrites the sidecar; without this, anything the adapter recorded about those skipped designs
+    (Protenix's ``sample_fallbacks``) is silently lost. An unreadable sidecar is ignored, not fatal.
+    """
+    hook = getattr(adapter, "adopt_prior_settings", None)
+    if hook is None:
+        return
+    try:
+        prior = json.loads((out_dir / "refold_run_info.json").read_text()).get("settings")
+    except (OSError, ValueError, AttributeError):
+        return
+    if isinstance(prior, dict):
+        hook(prior)
 
 
 def _write_run_info(out_dir: Path, info: dict) -> None:

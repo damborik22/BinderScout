@@ -696,6 +696,62 @@ def test_an_out_of_memory_failure_is_retried_once_at_one_sample_and_recorded(mod
     }
 
 
+def test_resume_keeps_the_fallback_record_of_designs_it_skips(mod, fasta, tmp_path, monkeypatch):
+    """--resume skips scored designs, so their fallback must survive the sidecar rewrite: they were scored from
+    1 sample and the record said so; losing it would present them as 5-sample results."""
+    state = {"design2_fails": True}
+
+    def predict(**kw):
+        if kw["query_id"] == "protenix_0001" and kw["num_samples"] > 1:
+            raise _oom_error(mod)
+        if kw["query_id"] == "protenix_0002" and state["design2_fails"]:
+            raise mod.EngineError("Protenix exited with code 1", "RuntimeError: some other fault")
+        return fake_prediction(tmp_path, kw["query_id"])
+
+    monkeypatch.setattr(mod, "_predict_one", predict)
+    code, _ = run_main(mod, fasta, tmp_path)
+    assert code == 3  # design 1 scored from 1 sample, design 2 failed
+    state["design2_fails"] = False
+    code, _ = run_main(mod, fasta, tmp_path, "--resume")
+    assert code == 0
+    info = json.loads((tmp_path / "out" / "refold_run_info.json").read_text())
+    assert info["settings"]["sample_fallbacks"] == {"protenix_0001": {"requested": 5, "used": 1}}
+
+
+def test_a_rerun_design_drops_its_old_fallback_record(mod, fasta, tmp_path, monkeypatch):
+    """A design re-run on --resume that now fits at the full sample count must not keep a stale record."""
+    state = {"oom": True, "design2_fails": True}
+
+    def predict(**kw):
+        if kw["query_id"] == "protenix_0002" and state["design2_fails"]:
+            raise mod.EngineError("Protenix exited with code 1", "RuntimeError: some other fault")
+        if kw["query_id"] == "protenix_0002" and state["oom"] and kw["num_samples"] > 1:
+            raise _oom_error(mod)
+        return fake_prediction(tmp_path, kw["query_id"])
+
+    monkeypatch.setattr(mod, "_predict_one", predict)
+    run_main(mod, fasta, tmp_path)  # design 2 fails outright, no fallback recorded
+    state["design2_fails"] = False
+    run_main(mod, fasta, tmp_path, "--resume")  # design 2 re-run: OOM at 5, scored at 1 -> recorded
+    state["oom"] = False
+    # force design 2 to be re-run again by blanking its row, as a failed design would be
+    out_csv = tmp_path / "px.csv"
+    rows = read_rows(out_csv)
+    import csv as _csv
+
+    fields = list(rows[0].keys())
+    for r in rows:
+        if r["run_id"] == "protenix_0002":
+            r["iptm"] = ""
+    with out_csv.open("w", newline="") as fh:
+        w = _csv.DictWriter(fh, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+    run_main(mod, fasta, tmp_path, "--resume")
+    info = json.loads((tmp_path / "out" / "refold_run_info.json").read_text())
+    assert "sample_fallbacks" not in info["settings"]
+
+
 def test_a_design_that_fits_is_not_retried_and_leaves_no_fallback_record(mod, fasta, tmp_path, monkeypatch):
     calls = []
 
