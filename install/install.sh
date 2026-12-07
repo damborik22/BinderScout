@@ -4311,6 +4311,11 @@ ESMFOLD2EOF
 SOLUPROT_DIR="${EVALUATOR_DIR}/tools/soluprot"
 SOLUPROT_ZIP_URL="https://loschmidt.chemi.muni.cz/soluprot/?page=download&f=soluprot.zip"
 USEARCH12_REPO="https://github.com/rcedgar/usearch12"
+# Pinned: upstream HEAD is a rolling "daily_git" snapshot. The 2026-11-22 one added clustercirc.cpp and
+# references it from the command table but not from its generated Makefile, so `main` fails to link
+# ("undefined reference to cmd_cluster_circ()") and a fresh install cannot build USEARCH. This is the last
+# commit before that (2026-09-23), built and run on aarch64.
+USEARCH12_COMMIT="328c59e9969da03758bff254d1c60d57272f9e47"
 
 # Resolve the USEARCH binary the same way soluprot_runner._resolve_usearch does
 # ($SOLUPROT_USEARCH, then <dir>/usearch.<arch>, then <dir>/usearch, then PATH),
@@ -4374,8 +4379,11 @@ _build_usearch_v12() {
     local src_dir="${SOLUPROT_DIR}/usearch12-src"
     rm -rf "${src_dir}"
     run_logged --retries 3 "Cloning ${USEARCH12_REPO}" \
-        git clone --depth 1 "${USEARCH12_REPO}" "${src_dir}" \
+        git clone --quiet "${USEARCH12_REPO}" "${src_dir}" \
         || { print_warn "git clone of ${USEARCH12_REPO} failed"; return 1; }
+    run_logged "Pinning usearch12 to ${USEARCH12_COMMIT}" \
+        git -C "${src_dir}" checkout --quiet "${USEARCH12_COMMIT}" \
+        || { print_warn "could not check out usearch12 ${USEARCH12_COMMIT}"; return 1; }
     # The generated Makefile hardcodes 'ccache g++'; override CC/CXX. Static
     # link is preferred so the binary does not depend on this host's libstdc++;
     # fall back to dynamic where static libs are unavailable.
