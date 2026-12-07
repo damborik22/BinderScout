@@ -129,6 +129,17 @@ confirmed by the owner. Protenix fits the 24 GB card class that ESMFold2 already
   `adopt_prior_settings` hook, the Protenix adapter keeps the records of the designs a resume skips, and a design
   that is run again starts with a clean record.
 
+- **A clean `--tool all` install on aarch64 lost SoluProt and reported BindCraft as failed.** Found by running a
+  clean full install on a GB10 (2026-12-07). (1) SoluProt: the installer cloned the unpinned HEAD of the USEARCH v12
+  source, whose 2026-11-22 snapshot references `clustercirc.cpp` without listing it in its generated Makefile, so
+  the link failed (`undefined reference to cmd_cluster_circ()`); both installers now pin upstream `328c59e`.
+  (2) BindCraft: the JAX smoke test reserves about 91 GiB of the unified pool, prints the right answer and exits
+  non-zero, so a healthy env was reported as failed; it now runs with `XLA_PYTHON_CLIENT_PREALLOCATE=false`.
+  Verified through the real installer on aarch64 (SoluProt install plus a 3-sequence run; BindCraft smoke test
+  passes). Not run: the x86_64 installer with the USEARCH pin. Still true on a clean aarch64 install: the ESMFold2
+  env has no biohub `transformers` fork until you copy it in (the installer warns), so the default engine does
+  not run there out of the box.
+
 ### Evaluated, not adopted
 
 - **tmol (Rosetta energy on the GPU) as a second interface-energy score.** On two targets (PD-L1, IL7R; 162
