@@ -1906,7 +1906,11 @@ _bindcraft_smoke_test() {
         "${CONDA_CMD}" run -n BindCraft \
         python -c "from colabdesign import mk_af_model; print('OK')" \
         || return 1
-    smoke_test "JAX GPU matmul" \
+    # PREALLOCATE=false is load-bearing on GB10: the GPU pool IS system RAM, and jax's default reserves 75%
+    # of it (~91 GiB) at import, so a 2x2 matmul prints its result and then exits non-zero when the kernel
+    # kills it (the same failure the Proteina-Complexa smoke test below documents). Seen 2026-12-07 on a
+    # clean `--tool all` install: correct output, "Smoke test FAILED".
+    XLA_PYTHON_CLIENT_PREALLOCATE=false smoke_test "JAX GPU matmul" \
         "${CONDA_CMD}" run -n BindCraft \
         python -c "import jax.numpy as jnp; print(jnp.dot(jnp.ones((2,2)), jnp.ones((2,2))))"
 }
