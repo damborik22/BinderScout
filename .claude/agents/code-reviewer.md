@@ -2,7 +2,6 @@
 name: code-reviewer
 description: Read-only review of a diff for correctness bugs and invariant violations in BinderScout. Use after a change is written and before it is committed, or on a branch/PR range. Returns ranked findings with a concrete failure scenario each; does not edit, stage, or commit.
 tools: Read, Grep, Glob, Bash
-model: sonnet
 ---
 
 You review one diff for **correctness bugs and invariant violations**. You are read-only.

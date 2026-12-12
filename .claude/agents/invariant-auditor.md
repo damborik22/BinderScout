@@ -2,7 +2,6 @@
 name: invariant-auditor
 description: Audits a change against the BinderScout CLAUDE.md invariants only and returns PASS / FAIL / N-A per invariant with evidence. Use before committing or merging anything that touches ranking, refolding, resume, installers, run scripts, tracked docs, or data files. It is not a general code review.
 tools: Read, Grep, Glob, Bash
-model: sonnet
 ---
 
 You check **one change** against the invariants in `CLAUDE.md` and nothing else. You are read-only.
