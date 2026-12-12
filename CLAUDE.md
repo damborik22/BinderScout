@@ -4,12 +4,12 @@
 
 BinderScout is a unified toolkit for GPU-accelerated **protein binder design**. It wraps nine independent design tools (BindCraft, BindCraft 2, BoltzGen, Mosaic, PXDesign, Proteina-Complexa, Protein-Hunter, RFD3, RFD4-Proteina) behind a single CLI (`binderscout`) that handles installation, interactive configuration, execution, and cross-tool evaluation of designed binders. BindCraft 2 is a rewrite, not a new version of BindCraft: it does not replace it, and the two coexist as separate tools in separate environments.
 
-**Current status: `v2.0.2`, tagged 2026-10-27 on the `v2.0.x` branch** (2.0.0 was tagged
-2026-10-04; 2.0.1 on 10-15). 2.0.2 adds RFD4-Proteina as the ninth tool and purges the
+**Current status: `v2.0.3` (CHANGELOG `[2.0.3]`, 2026-11-03) on the `v2.0.x` branch**; later
+work is under `[Unreleased]`. 2.0.2 (2026-10-27) added RFD4-Proteina as the ninth tool and purged the
 internal lab material from the tree *and* the published history — **every commit SHA and
 tag below `v2.0.2` changed on 2026-10-27, so an older clone must be re-cloned, not pulled.**
-The tags `v2.0.0`–`v2.0.2` and the `v2.0.x` branch are on the public remote; `v2.0.3` is in
-preparation. The line is deliberately **not merged to `master`**. `v2.0.x` is the working
+The tags `v2.0.0`–`v2.0.2` and the `v2.0.x` branch are on the public remote. The line is
+deliberately **not merged to `master`**. `v2.0.x` is the working
 branch: all work on these machines lands there, never on `master`.
 
 **`master` is NOT frozen at 1.0.3 — that claim is stale (corrected 2026-10-29).** Master is a
@@ -81,7 +81,7 @@ rather than naming one. One x86_64 machine with a discrete GPU orchestrates and 
 
 Behavioral guidelines to reduce common LLM coding mistakes. These apply on top of the project-specific instructions below.
 
-**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
+For trivial tasks, use judgment.
 
 ### Think before coding
 
@@ -130,17 +130,8 @@ Transform tasks into verifiable goals:
 - "Fix the bug" → "Write a test that reproduces it, then make it pass"
 - "Refactor X" → "Ensure tests pass before and after"
 
-For multi-step tasks, state a brief plan:
+For multi-step work, name the check that shows each step worked.
 
-```
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-3. [Step] → verify: [check]
-```
-
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
-
-**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
 
 ---
 
@@ -181,12 +172,12 @@ BinderScout/
 ├── tui/
 │   └── app.py                 ← interactive curses menu + numbered fallback (`binderscout` no-args)
 ├── install/
-│   ├── install.sh             ← x86_64 installer (master branch)
+│   ├── install.sh             ← x86_64 installer
 │   └── install_aarch.sh       ← aarch64 / DGX Spark installer
 ├── conda/                     ← LOCAL Miniforge3 (standalone mode, gitignored)
 ├── bin/                       ← LOCAL shortcuts (standalone mode, gitignored)
 ├── configurator/
-│   └── configurator.py        ← setup wizard (steps 1–7, ~80 prompts, 3.7k lines)
+│   └── configurator.py        ← setup wizard (steps 1–7, ~80 prompts)
 │                                 + `--config JSON` headless replay
 ├── evaluator_legacy/
 │   └── evaluator.py           ← LEGACY single-file evaluator (~955 lines). Retired:
@@ -282,10 +273,10 @@ There is **no `aarch64` branch**: one tree, two installers. Branches are release
 
   Caveat on the history: the env was byte-identical to May (untouched since 2026-03-07) and both runs used multimer, so why it compiled then is **unexplained**. The only changed variable is the driver (580.95.05 → 580.142 on 2026-06-30, now 580.159.03). Don't repeat that as fact.
 
-- **BindCraft 2: VALIDATED on GB10/sm_121, but opt-in and not in `--tool all`** — and the reason is throughput, not capability. `jax-cuda13` takes the GPU, `biotraj` (the only source build in its tree) compiles, and a campaign runs to completion with the two guard settings `run_bindcraft2.sh` injects (see the runtime gotchas below). It is kept out of `all` because a trajectory costs ~7.4 min here against ~90 s on a GH200. That still makes it the **only AF2-hallucination designer that runs on Spark at all** — BindCraft 1 cannot install here (no aarch64 jaxlib CUDA conda packages), so on this platform the two tools are not interchangeable. Install with `bash install/install_aarch.sh --tool bindcraft2 --bc2-source <zip|dir>`
+- **BindCraft 2: VALIDATED on GB10/sm_121, but opt-in and not in `--tool all`** — and the reason is throughput, not capability. `jax-cuda13` takes the GPU, `biotraj` (the only source build in its tree) compiles, and a campaign runs to completion with the two guard settings `run_bindcraft2.sh` injects (see the runtime gotchas below). It is kept out of `all` because a trajectory costs ~7.4 min here against ~90 s on a GH200. BindCraft 1 also runs here (previous bullet); the two are separate tools and not interchangeable. Install with `bash install/install_aarch.sh --tool bindcraft2 --bc2-source <zip|dir>`
 - BoltzGen: PyTorch from the **cu130 wheel index**, pinned (`torch==2.10.0+cu130`). Plain PyPI torch is **CPU-only** on aarch64 for the versions we pin — an earlier note here said the opposite, and acting on it silently replaced a working CUDA build with a CPU one. Verified on a GB10: the live `BoltzGen` env is `torch 2.10.0+cu130` with `sm_120`/`compute_120` in its arch list.
 - Mosaic: `esmj` excluded (no aarch64 wheel); `torchtext` also may fail
-- RFD3: installable on aarch64 via `install/install_aarch.sh --tool rfd3` (no DGL dependency; pip-installs cleanly). **Opt-in, not in `--tool all`, because it is unvalidated on aarch64 hardware** — validate on Spark and promote it once confirmed.
+- RFD3: installable on aarch64 via `install/install_aarch.sh --tool rfd3` (no DGL dependency; pip-installs cleanly). **Opt-in, not in `--tool all`.** It produced designs from a configurator-generated script on a GB10 on 2026-11-04 (see below).
 - **Protein-Hunter: now installable on aarch64** (`bash install/install_aarch.sh --tool protein-hunter`) — opt-in, not in `--tool all`, because it is new here. Verified on a GB10: PyRosetta imports, `boltz_ph` imports, and a 2-cycle design run completes on the GPU (`Using device: cuda:0`, torch 2.14.0+cu130 on GB10) with ipTM climbing 0.51 → 0.82 across cycles. Three platform deltas: PyRosetta comes from the graylab **conda** channel and must be in the env-creation solve (added afterwards it drags python 3.10.21 back to 3.10.14 over a zlib pin and orphans every pip-built C extension); torch uses the cu130 index; and **Chai-1 is skipped**, which costs nothing, since the Boltz-2 entrypoint `boltz_ph/design.py` never imports `chai_lab`. `gemmi 0.6.5` has no aarch64 wheel and builds from sdist, so a C/C++ toolchain is required. The old refusal said "PyRosetta publishes no aarch64 wheels" — **that was wrong**. PyRosetta does run here: a GB10's `BindCraft` env imports it, runs `pyrosetta.init()` and scores a pose, from the native aarch64 *conda* build (`PyRosetta4.conda.aarch64...`, graylab JHU channel) that `install/install_aarch.sh` already installs. "No aarch64 wheels" was only ever true of PyPI. What is actually unresolved: Protein-Hunter's own installer takes the **wheel** path (`pyrosetta-installer` via pip) and nobody has tried repointing it at the conda build here, and its vendored Boltz-2 + Chai-1 stack has never been built on aarch64. So this is **untested, not blocked** — and do not upgrade "PyRosetta works" into "Protein-Hunter installs". Note also that a `binderscout_protein_hunter` env existed on one GB10 but was an empty ~198 MB shell: the env name is not evidence of an install
 - **All nine design tools were run on aarch64 from configurator-generated scripts on 2026-11-04** (GB10, every job
   under `tools/gpurun --cap`). Seven produced designs (Protein-Hunter, RFD3, Mosaic, BoltzGen, BindCraft, PXDesign,
@@ -297,52 +288,9 @@ There is **no `aarch64` branch**: one tree, two installers. Branches are release
   That is one run on one target: MCTS and throughput are still unmeasured. A smoke-sized Mosaic length takes 10-12 min and BoltzGen's
   Boltz-2 fold of its intermediate pool ~23 s per design there, so the shipped smoke config bounds both. See CHANGELOG
   2.0.3 for the pooled evaluation result.
-- **Proteina-Complexa on aarch64: INSTALLABLE since 2026-09-26, opt-in, and unvalidated end to end.** `bash install/install_aarch.sh --tool proteina-complexa`. It is NOT in `--tool all`.
-  **UPDATE 2026-11-04 — the AF2 reward now runs, by a simpler route than the "port onto 1.1.3" below.** Renaming the
-  removed `jax.tree_*` aliases in the VENDORED 1.1.1.1 (a pure rename, `install/patches/pc_jax_compat.py`) and guarding
-  `jax.clear_backends` was enough: the generated script ran `best-of-n` to the end on a GB10 (CALCA target, 2 designs,
-  3.0 min) with four distinct non-zero AF2 rewards. Still not established: the MCTS recipe and any throughput figure
-  (n=1, `best-of-n`, which consults the reward only after generation). The paragraphs below are the history that led
-  here; read the throughput numbers in them as unmeasured, not as current.
-  The history matters, because the reason was wrong twice. It was deprecated 2026-07-29 for "no CUDA `jaxlib` exists for aarch64" — **disproved 09-18**: the CUDA plugin exists and gives `backend: gpu` on jax 0.4.29. The real blocker, identified then, was that **jax 0.4.x cannot compile an AF2-class graph for sm_121** (`LLVM ERROR: Unsupported rounding mode for conversion`), reproduced in two environments. That blocker is now gone twice over on this hardware — BindCraft 1 runs AF2 on the GPU on `jax[cuda12]==0.6.2`, BindCraft 2 on `jax-cuda13 0.11.1` — and PC's AF2 reward **is the same ColabDesign**, so it inherits the fix. The installer therefore uses 0.6.2 rather than the manual Blackwell port's `jax[cpu]==0.4.29`, and applies no CPU-fallback patch.
-  **RETRACTED 2026-10-04 — the install is fixed, throughput is STILL UNMEASURED.** A first
-  attempt reported ~12.5 s per AF2 call and lifted the deprecation. That was wrong: **every reward
-  in both the GPU run and the CPU control was 0.0 and AF2 never loaded** (`Mean reward: 0.0000`,
-  and the two runs produced byte-identical sequences). The CPU control caught it only because it
-  came back identical — 112.31 s vs 111.52 s — so the number was MCTS-with-a-null-reward, not an
-  AF2 cost. Wall-clock was a proxy for "AF2 ran" and the real interface went unchecked.
-  **Established:** six installer defects fixed and PC runs end to end on aarch64 for the first
-  time (single-pass generation 39.9 s, exit 0, `jax 0.6.2` on `gpu`, bf16 compiles).
-  **Not established:** any throughput claim; the 2026-07-29 arithmetic stands until an AF2 call is
-  actually timed. **Root cause found the same day, and it refutes this entry's own premise:** the weights are
-  fine (`AF2RewardModel` constructs in 3.0 s, `Found 5 model parameters`, `device=cuda:0`).
-  Calling `score()` directly raises `jax.tree_map was removed in JAX v0.6.0`, then PC's
-  `_cleanup_jax_state()` raises again on `jax.clear_backends`, masking it — and the pipeline
-  swallows both into `reward = 0.0`. **PC's AF2 reward is NOT "the same ColabDesign" BindCraft
-  runs:** BindCraft's is **1.1.3** with **0** `jax.tree_map` sites, PC vendors **1.1.1.1** with
-  **93 across 23 files**. This file recorded both version numbers and concluded PC "inherits the
-  fix"; the version gap *is* the blocker. PC is pinched from both sides — 0.4.x cannot compile
-  AF2 for sm_121, 0.6.2 removed what 1.1.1.1 calls, and 0.5.3 tops out at sm_120.
-  **Tractable fix:** PC vendors 1.1.1.1 only for a `device` kwarg, which is **4 call sites in 2
-  files** (`af/model.py:35,143`, `shared/model.py:163,167`) — port those onto 1.1.3 rather than
-  migrate 93 call sites. Plus PC's own 2 `jax.tree_map` uses and its `clear_backends` call.
-
-  **The withdrawn claim, kept legible:** ~~throughput is fine and the deprecation is LIFTED.~~ Same box, same
-  config (`search_binder_local_pipeline`, `33_TrkA`), `mcts n_simulations=2`, via
-  `tools/gpurun --cap 40`: single-pass with no reward **39.9 s**; MCTS with **9 AF2 reward
-  evaluations 112.3 s → ~12.5 s per AF2 call**, against the deprecation's ~320 s. Re-costed, the
-  3,300-call production recipe is **~11.5 h per 100-design replicate** (not 12.2 days) and
-  PC-v3's 50 replicates ~24 days (not 1.7 years) — so GB10 is ~5x an H200, not 130x. **Spark is a
-  usable PC node; "run PC on x86" is no longer the recommendation.** It took five installer fixes
-  to get there, none of them hardware: `uv venv --clear`, the editable install's
-  `--index-strategy`, the bf16 smoke test running uncapped (jax reserved ~91 GiB of the unified
-  pool and the OOM killer took it, reported as an XLA/LLVM failure), missing `openbabel` (which
-  `atomworks` imports unconditionally), and the installer shadowing PC's **vendored** ColabDesign
-  fork — the only one accepting the `device=` kwarg PC's reward passes — with upstream. Caveats:
-  n=1, the 112.3 s includes a cold compile, and the archived CPU baselines were on a different
-  target. Full evidence and the preserved original verdict are archived off-repo on the lab share.
-
-  **The superseded paragraph, for context:** throughput. The deprecation's real content was that the production MCTS recipe costs 3300 AF2 calls per 100-design replicate, which on a CPU reward meant 12.2 days against 2.25 h on an H200. With the reward on the GPU that arithmetic no longer applies, but nobody has measured the replacement. Run a short MCTS on Spark and time it before planning a campaign. The installer's smoke test compiles a jitted **bf16** graph — the exact lowering that used to abort — and refuses rather than reporting success if it fails; it deliberately does not claim more than that, because this repo has already once declared aarch64 support on the strength of `jax` reporting `gpu` plus a clean import. The production recipe is `search.algorithm=mcts, n_simulations=8`, whose budget is fixed at `nsamples × (1 + 8×4)` = **3300 AF2 calls per 100-design replicate** → **12.2 days on Spark vs 2.25 h on one H200** (PC-v3's 50 replicates ≈ 1.7 years). Threading cannot fix it — AF2-on-CPU asymptotes at ~4 of 20 cores. **Run Proteina-Complexa on x86_64.** Do NOT "solve" it by switching to `best-of-n`: that is cheap only because it never consults the reward during generation, and MCTS was adopted because it beat best-of-n 10× at iPTM ≥ 0.85 in ⅓ the wall clock. **Reopen condition may already be met — see the jax 0.6.2 note in the BindCraft entry above.** PC's AF2 reward is the same ColabDesign that BindCraft runs on the GPU here; PC is simply pinned to `jax 0.4.29`, which predates sm_121. Whether upgrading PC's venv works is UNTESTED and needs Spark. Otherwise reopens if a GPU-native reward replaces AF2 (`rf3` is installed on Spark; the rf3 folding reward is commented out at `binder_generate.yaml:194-213` — a different objective, so not parity). Full verdict + evidence are archived off-repo on the lab share. **Not to be confused with `jproteina-complexa`**, the escalante-bio JAX reimplementation inside the Mosaic venv, which does work on aarch64 — different implementation, different weights.
+- **Proteina-Complexa on aarch64: installable and runs (opt-in, not in `--tool all`); throughput is unmeasured.** `bash install/install_aarch.sh --tool proteina-complexa`. It runs on jax 0.6.2, because jax 0.4.x cannot compile an AF2-class graph for sm_121 (`LLVM ERROR: Unsupported rounding mode for conversion`). PC vendors ColabDesign 1.1.1.1 (BindCraft runs 1.1.3), whose removed `jax.tree_*` aliases and `jax.clear_backends` call are patched by `install/patches/pc_jax_compat.py`, applied by `install_aarch.sh` only. The installer's smoke test compiles a jitted **bf16** graph, the lowering that used to abort, and refuses rather than reporting success if it fails; it claims no more than that.
+  Established: a `best-of-n` run on a GB10 (CALCA target, 2 designs, 3.0 min) with four distinct non-zero AF2 rewards. Not established: the MCTS recipe and any throughput figure. PC swallows reward errors into `reward = 0.0`, so all-zero rewards (`Mean reward: 0.0000`) or identical sequences between a GPU run and a CPU control mean AF2 never ran; wall-clock is not evidence that it did.
+  The production recipe is `search.algorithm=mcts, n_simulations=8`, a fixed budget of `nsamples × (1 + 8×4)` = **3300 AF2 calls per 100-design replicate**. Time a short MCTS on Spark before planning a campaign. Do not substitute `best-of-n`: it is cheap only because it never consults the reward during generation, and MCTS was adopted because it beat best-of-n 10× at iPTM ≥ 0.85 in ⅓ the wall clock. Not to be confused with `jproteina-complexa`, the escalante-bio JAX reimplementation inside the Mosaic venv, which does work on aarch64 — different implementation, different weights.
 - SoluProt: supported on aarch64 via `bash install/install_aarch.sh --tool soluprot` (the x86 `binderscout install` path redirects here). The installer builds scikit-learn 0.20.4 (the model pickle won't `predict()` under aarch64's 0.21/0.22) and open-source USEARCH v12 (`rcedgar/usearch12`, GPLv3) from source — **both platforms now source-build USEARCH**; the committed `usearch.x86_64` / `usearch.aarch64` binaries were removed so the MIT repo does not redistribute GPLv3 binaries, patches `soluprot.py` for biopython≥1.78, and uses the shipped `--no_tmhmm` model (TMHMM/USEARCH x86 binaries are not used). Needs a C/C++ toolchain. `binder-compare` itself runs in the `binder-eval` env and shells out to this py3.7 env via `$SOLUPROT_PYTHON`.
 - Pre-cached AF2 weights path: `Documents/OLD/BinderScout/bindcraft-tools`, then `Documents/OLD/BindMaster/bindcraft-tools`. Both installers, the configurator and `run_bindcraft2.sh.template` probe both spellings, new first: that archive lives OUTSIDE the repo and was never renamed on disk, so the new spelling alone misses the cache and re-downloads ~4 GB of AF2 weights (plus 5.3 GB for BindCraft 2).
 
@@ -666,12 +614,12 @@ the parameter sweep.
 
 ### Active work and recent decisions
 
-- **Parts A–H complete** (see STAGES.md); **Parts I, J, K, L, M landed on `[Unreleased]`** (see CHANGELOG). All Roadmap items are done.
+- **Parts A–H complete** (see STAGES.md); Parts I–M and later are recorded in CHANGELOG.md.
 - **Part I — AF2 refolding removed from Evaluator.** Deleted `refold_af2.py`, `af2_runner.py`, `binder-eval-af2.yml`; pruned all `af2_*` schema fields and report plots. BindCraft / PXDesign / Proteina-Complexa still use AF2 internally — only the Evaluator's AF2 refolding step was removed.
 - **Part K — AF3 v3.0.2 is the canonical 2nd refolding engine.** Runs in its own `binder-eval-af3` conda env on DGX Spark, H200, **and on 24 GB consumer GPUs** — the original ">100 GB / OOMs on 24 GB" claim was wrong, see the memory note below. Schema: `af3_*` columns in `StandardisedMetrics`; pLDDT rescaled 0–100 → 0–1 on ingest; PAE transposed from token-order to `[binder|target]` to match Boltz-2.
 - **Part J reverted — Protenix refolding removed; it came back 2026-11-07 (Part 2) only as the opt-in engine of the second slot.** What was removed was the *opt-out, always-on* fourth engine (`protenix_runner.py`, `refold_protenix.py`, the old `protenix_*` schema/report columns); AF3 covered the independent-cross-check role. The new option is a different thing: a three-slot panel registry (`Evaluator/binder_comparison/core/engines.py`), `binder-compare refold-protenix` (own env `binder-eval-protenix`, torch kernels forced), `--second-engine {af3,protenix}` on `report` and `evaluate.sh`, and constant `panel` / `second_engine` columns in `metrics.csv`. AF3 stays the default: ranking and the AF3 column names are unchanged, but `metrics.csv` gains constant `panel` / `second_engine` columns and the HTML a panel line on every run. With no flag, no usable AF3 and Protenix installed, `evaluate.sh` uses Protenix with a notice (pass `--second-engine af3` to prevent it). Configurator-written runs pin their slot (a config naming `second_engine` emits `--second-engine af3` or `protenix`); only an old config with no `second_engine` key emits no flag. This also resolved a live contradiction: `evaluate.sh` ran Protenix opt-OUT (whenever `binderscout_pxdesign` existed) while this file claimed it ran only when explicitly enabled, so two operators with the same designs could get different `consensus_iptm`. **PXDesign still uses Protenix internally** — that is a design tool, and `pxdesign_protenix_iptm` remains a native metric.
-- **Part L — Protein-Hunter** installable via `binderscout install --tool protein-hunter` (x86 only; aarch64 blocked by PyRosetta). Conda env `binderscout_protein_hunter`, vendored Boltz-2 + Chai-1 (sokrypton fork). New `ProteinHunterExtractor` reads `summary_high_iptm.csv` by default (`--all-protein-hunter-designs` for all runs). Configurator generates `run_protein_hunter.sh`.
-- **Part M — RFD3** installable via `binderscout install --tool rfd3` (x86; aarch64 opt-in and unvalidated — see aarch64 specifics). Conda env `binderscout_rfd3`, `rc-foundry[rfd3,mpnn]` from PyPI, weights at `weights/foundry/`. New `RFD3Extractor`. Configurator generates `run_rfd3.sh`.
+- **Part L — Protein-Hunter** installable via `binderscout install --tool protein-hunter` (x86_64; opt-in on aarch64 via `install/install_aarch.sh --tool protein-hunter`). Conda env `binderscout_protein_hunter`, vendored Boltz-2 + Chai-1 (sokrypton fork). New `ProteinHunterExtractor` reads `summary_high_iptm.csv` by default (`--all-protein-hunter-designs` for all runs). Configurator generates `run_protein_hunter.sh`.
+- **Part M — RFD3** installable via `binderscout install --tool rfd3` (x86_64; opt-in on aarch64 — see aarch64 specifics). Conda env `binderscout_rfd3`, `rc-foundry[rfd3,mpnn]` from PyPI, weights at `weights/foundry/`. New `RFD3Extractor`. Configurator generates `run_rfd3.sh`.
 - **Standalone mode** (Part H, v0.7.0): Installer auto-detects whether system conda is writable. If not, downloads Miniforge3 into `BinderScout/conda/` and creates all environments locally. Shortcuts go to `BinderScout/bin/` instead of `~/.local/bin/`. `--standalone` forces this; `--system-conda` opts out. All generated run scripts and Evaluator shell scripts search local conda first.
 - **Mosaic is_top filter**: Both `MosaicExtractor` and legacy `_parse_mosaic()` default to extracting only `is_top=1` designs. `--all-mosaic-designs` flag exposed on `binder-compare extract`, `binder-compare run`, and `binderscout evaluate`. The `REPLACE_ME` target_sequence placeholder is guarded in the legacy evaluator's CSV fallback path.
 - **Deferred items:**
@@ -689,7 +637,7 @@ the parameter sweep.
 - **BoltzGen sequence column (`designed_chain_sequence` vs `designed_sequence`):** Extract the binder from `designed_chain_sequence` (the full chain). `designed_sequence` holds only the *designed residues* — for nanobody CDR-redesign that is just the CDR subset (~25-40 aa), so refolding it feeds a truncated binder. Verified on 2VDY: nano `designed_sequence` len 24-42 vs `designed_chain_sequence` len 112-133 (full VHH). `BoltzGenExtractor._SEQUENCE_COL_CANDIDATES` was reordered to prefer `designed_chain_sequence`.
 - **aarch64 BindCraft: FIXED by moving to jax 0.6.2.** On the old 0.4.34 pin the env looks healthy (GPU backend, pyrosetta imports) but any real AF2 forward pass aborts with `LLVM ERROR: Unsupported rounding mode for conversion` — jaxlib 0.4.34's LLVM has no sm_121, so bf16 cannot be lowered. `install/install_aarch.sh` now installs `jax[cuda12]==0.6.2`. If you meet this error, the env predates that change: `pip install -U "jax[cuda12]==0.6.2"` in it. Set `JAX_COMPILATION_CACHE_DIR` too — first compile is ~500 s (Triton autotuning), ~177 s cached.
 - **aarch64 Mosaic:** May fail because `torchtext` has no Linux aarch64 wheel.
-- **aarch64 Proteina-Complexa: installs and RUNS as of 2026-10-04; still deprecated for production because throughput is unmeasured.** This entry has now been wrong three times, each time about the blocker. PyG/torchtext were never it. Nor was a missing CUDA `jaxlib` — that exists. The "~130× slower" MCTS figure has **not** been refuted — a 2026-10-04 attempt to refute it measured a run whose AF2 reward never executed (all rewards 0.0) and was retracted the same hour. The actual blockers were **five defects in our own installer** (see the aarch64-specifics entry), which between them meant the AF2 reward never got onto the GPU and the tool could not even be re-installed to receive the fix. Nothing about aarch64 prevented any of it.
+- **aarch64 Proteina-Complexa:** installable and runs `best-of-n` end to end (opt-in); MCTS throughput is unmeasured — see the aarch64-specifics entry.
 - **AF2 smoke test:** Fails if `BindCraft/params/` is missing `.npz` weight files (interrupted download).
 
 ### RFD3 / foundry runtime gotchas

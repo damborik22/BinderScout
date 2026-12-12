@@ -275,7 +275,7 @@ The merged file is the input to the campaign's final selection. Typical orchestr
 1. **Top-tier sanity check.** Pull the top 30 by ranking. Inspect by hand — do they look diverse (binder length range, secondary-structure mix, hotspot coverage)? Are any obviously pathological (all-helix, all-ALA, RMSD outliers)?
 2. **Tool diversity audit.** What fraction of the top 30 come from each design tool? If all 30 are BindCraft, the pool is under-explored — note this and consider expanding before wet-lab handoff.
 3. **Bias check via the matrix.** For each top design, look at which refolders it agrees with. A BoltzGen design with only `boltz_pae_ipsae_min > 0.61` and AF3/ESMFold2 disagreeing is a same-model self-judging artifact; tier-down or drop.
-4. **Length bias correction.** Per CLAUDE.md `Critical domain facts`, `ipsae_min` correlates negatively with binder length (r ≈ -0.78). If the top-30 is dominated by short binders, the orchestrator may want to rank within length bands rather than globally.
+4. **Length check.** Binder length is a variable to control for, not a driver to assume (CLAUDE.md `Critical domain facts`: the earlier r ≈ -0.78 did not reproduce). `rank` stays on the per-design d0; read `consensus_iptm_mean_pinned` beside it to see how much a design's rank leans on its length. If the top-30 sits in one length band, say so when handing over the shortlist.
 5. **Final selection for wet-lab.** Hand-pick the top 20-30 with the user, balancing rank, diversity, and any campaign-specific priorities (e.g., specific hotspot coverage, preferred fold class).
 6. **Archive the ranking.** `summary.csv` + the selection list go to RESULTS/ alongside the source tarballs.
 
