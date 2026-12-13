@@ -467,7 +467,7 @@ the parameter sweep.
 | **Proteina-Complexa** | Flow matching + inference-time optimization (beam search / MCTS) | `NVIDIA-Digital-Bio/proteina-complexa` |
 | **Protein-Hunter** | Boltz-2 / Chai-1 hallucination; 6 modalities (protein, cyclic, ligand CCD, ligand SMILES, DNA, RNA) | Cho et al. 2025 |
 | **RFD3** | RosettaCommons foundry diffusion (RFdiffusion3) + ProteinMPNN; BSD-3, commercial-use OK | `RosettaCommons/foundry` (`rc-foundry` on PyPI) |
-| **RFD4-Proteina** | Latent-reasoning diffusion, IPD × NVIDIA. Generates backbone **and** sequence in one pass — no separate MPNN step. Code BSD-3; **the weights licence has NOT been verified here** | [`RosettaCommons/RFD4-Proteina`](https://github.com/RosettaCommons/RFD4-Proteina), weights `nvidia/RFD4-Proteina` on HF |
+| **RFD4-Proteina** | Latent-reasoning diffusion, IPD × NVIDIA. Generates backbone **and** sequence in one pass — no separate MPNN step. Code **and weights** BSD-3 (weights verified 2026-12-13 against the pinned HF revision, not just `main`) | [`RosettaCommons/RFD4-Proteina`](https://github.com/RosettaCommons/RFD4-Proteina), weights `nvidia/RFD4-Proteina` on HF |
 
 ### Evaluation metrics and ranking
 
@@ -718,7 +718,13 @@ logged; the configurator generates `run_rfd4.sh` from
 - **Cost, measured on one L40S:** ~5 s per design, GPU peak ~3 GiB (360 designs in 37 min,
   330 in 27.5 min). Generation is cheap; refolding the pool is what costs.
 - **Deviations recorded rather than hidden:** we install the `cu130` torch backend where
-  upstream pins cu132, and the weights licence is unverified (BSD-3 covers the code only).
+  upstream pins cu132. **The weights licence is BSD-3, verified 2026-12-13** — the HF repo's
+  `LICENSE` is plain BSD 3-Clause (IPD / University of Washington) and is byte-identical at our
+  pinned revision. The model card's third-party exception covers only `alphafold2/runtime/`,
+  `openfold3/runtime/` and `openfold3/weights/`, none of which the installer fetches. This
+  corrects the earlier "unverified" note. Separately, upstream tightened its `atomworks` bound to
+  `<3.1` after our pin while ours still says `<4`, so both installers now pass `atomworks<3.1` as
+  a resolution constraint — without it a fresh install of the *same* pin resolves 3.1 and breaks.
 - **First results, in silico only:** PD-L1 360 designs, median `consensus_iptm_mean` 0.598,
   81 at or above 0.8; TrkA 330 designs, median 0.209, 8 at or above 0.8. No binding was
   measured and no hit rate is claimed. The paper's 84%-of-188-TrkA-binders figure is
@@ -732,6 +738,15 @@ The configurator now generates `run_protein_hunter.sh` from
 still apply — they live in the template and bit me on the CALCA run before
 being encoded there:
 
+- **The pin moved to `a3e048e` on 2026-12-13, and that changes which designs reach the pool.**
+  Upstream `19c9ed4` makes the interface ipTM the **max** of the two PAE directions instead of
+  their mean, at both sites in `boltz_ph/pipeline.py`. That value selects the best design per run
+  and decides which rows cross `--high_iptm_threshold` into `summary_high_iptm.csv`, which is the
+  file `ProteinHunterExtractor` reads by default. Since `max >= mean`, values rise and that fixed
+  0.8 gate gets more permissive, so **a pool extracted before this pin and one after are not
+  composed on the same rule**. Our ranking is unaffected: a tool's own ipTM never enters
+  `consensus_iptm_mean`. Note also that the repository still has **no LICENSE file** — the
+  README's MIT claim points at a file that does not exist, so the grant is unverified.
 - **`--msa_mode` valid values are `single` or `mmseqs`** — NOT `single_sequence`. The literal `single_sequence` raises `argparse: invalid choice`. `single` is the no-MSA mode (fastest, what we used on CALCA); `mmseqs` calls the ColabFold server.
 - **Boltz-2 cache must live at `~/.boltz/`** with three things: `boltz2_conf.ckpt` (~2.3 GB), `boltz2_aff.ckpt` (~2.1 GB), and a populated `mols/` directory (~45 k .pkl files). If `mols/ALA.pkl` is missing, `design.py` aborts on startup with `ValueError: CCD component ALA not found!` — the canonical-residue tokenizer probes the directory for every standard amino acid.
 - **`download_boltz2` requires a positional `cache: pathlib.Path` argument.** Bootstrap the cache with: `python -c "from boltz.main import download_boltz2; from pathlib import Path; download_boltz2(cache=Path.home()/'.boltz')"`. Passing a `str` (or omitting `cache=`) silently no-ops on some versions.
@@ -753,7 +768,16 @@ design tool, and it shares nothing with BindCraft 2 but a number.
 
 - **A campaign has no time limit, and `number_of_final_designs` is a quota of *accepted* designs, not an attempt budget.** `max_trajectories` is the only cap in the package — grepping the whole tree for a wall-clock setting finds nothing but a socket timeout on the weight download. Left unset, a campaign runs until it fills the quota, however long that takes, and a hard target can need very many attempts per accepted design. Every other design tool in BinderScout is bounded by attempts, so budget BindCraft 2 by setting `max_trajectories` explicitly and treat the quota as a ceiling you may not reach.
 - **ALWAYS name a modality.** With none named, BindCraft 2 applies no modality layer at all — the CLI help's "(default: binder)" is misleading — and the resulting null `binder_lengths` surfaces as a bare `TypeError` traceback rather than a clean refusal, so it reads like a bug in our run script.
-- **On aarch64 BOTH `--set auto_multi_gpu=false` and `--set subbatch_size=null` are needed; one is not enough.** `design_gpu_memory_gb()` calls `float()` on nvidia-smi's memory reading behind an `except (OSError, CalledProcessError)`; GB10 answers `[N/A]`, which raises `ValueError` and escapes that handler, so the campaign is refused immediately after preflight. `auto_multi_gpu=false` silences only the first of two call sites — the campaign reaches the same call again through `campaign_subbatch_size` while `subbatch_size` is at its default of `"auto"`. Both are documented settings, so nothing in BindCraft 2's source is patched. Apply them from the run script on the machine that is *running*, never bake them into `campaign.json`: configs are generated on one machine and run on another, so a baked-in value would disable multi-GPU packing on x86 whenever an aarch64 box wrote the config, and would still crash on Spark whenever an x86 box did.
+- **On aarch64 BOTH `--set auto_multi_gpu=false` and `--set subbatch_size=null` are needed; one is not enough.** `design_gpu_memory_gb()` calls `float()` on nvidia-smi's memory reading behind an `except (OSError, CalledProcessError)`; GB10 answers `[N/A]`, which raises `ValueError` and escapes that handler, so the campaign is refused immediately after preflight. `auto_multi_gpu=false` silences only the first of two call sites — the campaign reaches the same call again through `campaign_subbatch_size` while `subbatch_size` is at its default of `"auto"`. Both are documented settings, so nothing in BindCraft 2's source is patched.
+  **Fixed upstream at `v1.0.4`, which the pin now names (bumped 2026-12-13 from `v1.0.1`).**
+  Commit `3a84a6b` guards the parse with `except ValueError` and says so in as many words — it
+  cites their issue #23 and "a DGX Spark GB10 could not start a run at all" — and
+  `campaign_subbatch_size` is gone entirely, so the second call site no longer exists.
+  **Keep passing both settings until a GB10 campaign on `v1.0.4` confirms the fix**; they are
+  documented settings and cost nothing. Two other things changed in those 140 commits that touch
+  what is written here: XLA autotuning is no longer disabled (a measured worker-crash fix, so the
+  ~7.4 min/trajectory figure below is stale rather than confirmed), and two settings were renamed
+  — `initial_guess` to `hard_target`, `bigbang` to `large_complex`. Apply them from the run script on the machine that is *running*, never bake them into `campaign.json`: configs are generated on one machine and run on another, so a baked-in value would disable multi-GPU packing on x86 whenever an aarch64 box wrote the config, and would still crash on Spark whenever an x86 box did.
 - **The compile cache is per *campaign* by default, so set `JAX_COMPILATION_CACHE_DIR` per machine — and append the card name yourself.** Left unset, the cache lands under the campaign's own project folder, and every new campaign re-pays the compile of every prediction shape from cold. But an operator-set `JAX_COMPILATION_CACHE_DIR` is used **verbatim**: the lookup short-circuits on it before the card is ever consulted, so BindCraft 2's own per-card keying is skipped. A compiled executable is not portable between GPU models, so the template appends a sanitised card name (`NVIDIA GB10` → `NVIDIA_GB10`) itself. Getting this wrong on a mixed-GPU host silently feeds one card's executables to another.
 - **The ranked table is rewritten on every acceptance and can *shrink* at campaign close.** `3_Ranked/!_Ranked.csv` is rebuilt each time a design is accepted, and a reconcile pass at the end drops any row whose structure is no longer on disk — so a mid-run snapshot can be superseded by a smaller one. Any `--tool-csv` snapshot for a report must therefore be taken **after** the campaign exits, or we re-enter the known stale-`tool_csvs` failure mode where a tool's native block ships short.
 - **BindCraft 2's own selfcheck EXITS 1 — it does not warn — when `--no-weights` is passed and no AF2 parameters can be found.** That is why the installer passes `--no-weights` only when it has actually located a parameter cache to reuse; passing it hopefully to save the ~5.3 GB download turns a slow install into a failed one.
@@ -808,7 +832,7 @@ binderscout install --tool protenix          # install Protenix v1.x as the opt-
 binderscout install --second-engine protenix #   second slot; NOT in --tool all). Prints the licence record and asks y/N first
                                              #   (non-TTY needs --yes); needs a C compiler; env binder-eval-protenix, weights/protenix
 binderscout install --tool rfd4              # install RFD4-Proteina (ninth tool; opt-in,
-                                             # aarch64 installable and run, NOT in --tool all; weights licence unverified)
+                                             # aarch64 installable and run, NOT in --tool all; code and weights BSD-3)
 binderscout install --tool bindcraft2        # install BindCraft 2 (eighth tool), cloned from upstream
 # Clones https://github.com/PacesaLab/BindCraft2 at v1.0.1. Its licence is its own
 # (hosting-restricted), so BindCraft2/ stays gitignored and nothing of it is committed here.

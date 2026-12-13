@@ -411,7 +411,49 @@ class TestNothingIsPinnedToAMovingTarget:
         assert not unpinned, f"{path.name} fetches uv from the floating installer URL:\n  " + "\n  ".join(unpinned)
 
     def test_both_installers_agree_on_the_pins_they_share(self):
-        """A pin that differs between the platforms is a pin nobody is reading."""
-        for name in ("ATOMWORKS_VERSION", "ESM2QUINOX_VERSION", "UV_VERSION", "PXDESIGN_COMMIT"):
+        """A pin that differs between the platforms is a pin nobody is reading.
+
+        The upstream survey of 2026-12-13 found nothing drifted here, but also that
+        most of these names were not covered at all: only four were checked, so a
+        one-sided bump of any other pin would have passed. Deliberately excluded:
+        HAIKU_VERSION, which differs on purpose (0.0.13 on x86 against 0.0.15 on
+        aarch64), and PROTEINA_COMPLEXA_COMMIT, where only the aarch64 side takes an
+        environment override.
+        """
+        shared = (
+            "ATOMWORKS_VERSION",
+            "ESM2QUINOX_VERSION",
+            "UV_VERSION",
+            "PXDESIGN_COMMIT",
+            "BINDCRAFT_COMMIT",
+            "BINDCRAFT2_COMMIT",
+            "BOLTZGEN_COMMIT",
+            "MOSAIC_COMMIT",
+            "PROTEIN_HUNTER_COMMIT",
+            "RFD4_COMMIT",
+            "AF3_COMMIT",
+            "TMPROT_COMMIT",
+            "TMPROT_BRANCH",
+            "USEARCH12_COMMIT",
+            "PROTENIX_VERSION",
+            "FOUNDRY_VERSION",
+        )
+        for name in shared:
             x86, arm = _assign(X86, name), _assign(ARM, name)
+            assert x86, f"install.sh does not define {name}"
+            assert arm, f"install_aarch.sh does not define {name}"
             assert x86 == arm, f"{name}: install.sh={x86!r} install_aarch.sh={arm!r}"
+
+    def test_the_bindcraft2_pin_is_a_release_tag_not_a_branch(self):
+        """BindCraft 2 is the one tool pinned by tag rather than SHA, because it is
+        installed from --bc2-source (a zip, a directory or a git URL) and only the git
+        path consults the pin at all. A tag is acceptable there; a branch name is not,
+        since `main` moves. v1.0.1 was 145 commits behind when the pin was reviewed."""
+        for path in INSTALLERS:
+            pin = _assign(path, "BINDCRAFT2_COMMIT")
+            assert pin, f"{path.name} does not define BINDCRAFT2_COMMIT"
+            bare = pin.removeprefix("${BINDCRAFT2_COMMIT:-").removesuffix("}")
+            assert re.fullmatch(r"v\d+\.\d+\.\d+", bare) or re.fullmatch(r"[0-9a-f]{7,40}", bare), (
+                f"{path.name}: BINDCRAFT2_COMMIT={bare!r} is neither a vX.Y.Z tag nor a SHA, "
+                "so two installs a week apart can get different code"
+            )

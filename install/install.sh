@@ -38,7 +38,14 @@ BINDCRAFT_COMMIT="7cd4ace"
 # _patch_bindcraft_pyrosetta() migrates the call site, back-compatibly.
 PYROSETTA_VERSION="2026.29+releasequarterly.80a0635615"
 PYROSETTA_FIND_LINKS="https://west.rosettacommons.org/pyrosetta/quarterly/release.cxx11thread.serialization"
-BOLTZGEN_COMMIT="da0f092"
+# v0.3.2 (31d9d9b, 2026-05-01). Taken for f5d3c46, which fixes `binding` being
+# dropped whenever a chain also declares `not_binding` (it was an elif), plus
+# range-token validation, a weighted_minimum_rmsd alignment-weight fix and gemmi
+# 0.6/0.7 compatibility. Deliberately NOT upstream head: the 153 commits after
+# v0.3.2 replace BoltzGen's internal iPTM/PAE ranking with ESMFold2 ipSAE
+# (~33 GB more disk, network on first use) and colon-join multi-chain sequences,
+# which changes the extractor contract. See docs/upstream_pin_review.md.
+BOLTZGEN_COMMIT="31d9d9b"
 # The old value was torch==2.5.1+cu121 from the cu121 index, and it was a lie:
 # `pip install -e BoltzGen` on the very next step resolves BoltzGen's own
 # unconstrained `torch>=2.4.1` and upgraded straight over it, leaving the cu121
@@ -110,7 +117,13 @@ ATOMWORKS_VERSION="2.2.1"
 # the last without take_current_trace.
 HAIKU_VERSION="0.0.13"
 PROTEIN_HUNTER_REPO="https://github.com/yehlincho/Protein-Hunter.git"
-PROTEIN_HUNTER_COMMIT="d4bd9515882c2aa81e97f3d3bf7f42247a9fe80c"
+# a3e048e (2026-06-15) is upstream main. The only source change since the previous
+# pin is 19c9ed4, which makes the interface ipTM the MAX of the two PAE directions
+# instead of their mean, at both sites in boltz_ph/pipeline.py. That value selects
+# the best design per run and decides which rows reach summary_high_iptm.csv
+# against --high_iptm_threshold, so pool composition changes across this pin; it
+# does not touch our ranking, which never reads a tool's own ipTM.
+PROTEIN_HUNTER_COMMIT="a3e048e96c93953f022d15a4d35cd744b7e39e41"
 PROTEIN_HUNTER_DIR="${BINDERSCOUT_DIR}/Protein-Hunter"
 
 # Conda env names for the three envs 2.0 renamed (bindmaster_* -> binderscout_*).
@@ -135,11 +148,13 @@ FOUNDRY_WEIGHTS_DIR="${BINDERSCOUT_DIR}/weights/foundry"
 # into a .venv beside its own checkout, so that directory is permanent: moving
 # or deleting it breaks `rfd4-generate` — the same posture as BindCraft 2.
 #
-# The WEIGHTS LICENCE HAS NOT BEEN VERIFIED. They come from the public
-# nvidia/RFD4-Proteina Hugging Face repo (no token needed), pinned to the same
-# revision upstream's own configs/inference.yaml names, and nothing of them is
-# committed here — the AF3-weights posture. Read the model card's terms before
-# any publication or commercial use; this installer does not clear them.
+# The weights are BSD-3 as well (verified 2026-12-13 against the pinned revision,
+# not just main). They come from the public nvidia/RFD4-Proteina Hugging Face repo
+# (no token needed), pinned to the same revision upstream's own
+# configs/inference.yaml names, and nothing of them is committed here — the
+# AF3-weights posture. The model card carves out optional third-party assets
+# (alphafold2/runtime/, openfold3/runtime/, openfold3/weights/), some of them
+# non-commercial; this installer downloads none of them.
 RFD4_DIR="${BINDERSCOUT_DIR}/RFD4-Proteina"
 RFD4_REPO="https://github.com/RosettaCommons/RFD4-Proteina.git"
 RFD4_COMMIT="aaccdd2ad0720c180468df5f9cf037a713d403e5"
@@ -207,7 +222,7 @@ SECOND_ENGINE_VALID="protenix"
 BINDCRAFT2_DIR="${BINDERSCOUT_DIR}/BindCraft2"
 BINDCRAFT2_REPO="https://github.com/PacesaLab/BindCraft2.git"
 BINDCRAFT2_SOURCE="${BINDCRAFT2_SOURCE:-$BINDCRAFT2_REPO}"   # --bc2-source, env, or upstream
-BINDCRAFT2_COMMIT="${BINDCRAFT2_COMMIT:-v1.0.1}"   # only consulted for a git source
+BINDCRAFT2_COMMIT="${BINDCRAFT2_COMMIT:-v1.0.4}"   # only consulted for a git source
 
 CONDA_CMD=""          # set by detect_conda: full path to mamba (preferred) or conda
 ARCH="$(uname -m)"   # x86_64 or aarch64 (e.g. DGX Spark / Grace-Hopper)
@@ -280,7 +295,7 @@ TOOL_REGISTRY=(
     "DO_MOSAIC|Mosaic|install_mosaic|true|JAX-based protein design with Marimo notebooks (uv venv)"
     "DO_EVALUATOR|Evaluator|install_evaluator|true|Evaluate binders: refold, ranked report (requires Mosaic)"
     "DO_RFD3|RFD3|install_rfd3|true|RFD3 / foundry -- all-atom diffusion for protein + ligand + NA binders (conda)"
-    "DO_RFD4|RFD4-Proteina|install_rfd4|false|RFD4-Proteina -- flow-matching binder generation, x86_64 only (uv venv; weights licence unverified)"
+    "DO_RFD4|RFD4-Proteina|install_rfd4|false|RFD4-Proteina -- flow-matching binder generation, x86_64 only (uv venv; code and weights BSD-3)"
     "DO_PXDESIGN|PXDesign|install_pxdesign|false|Protenix-based de novo binder design (conda)"
     "DO_PROTEINA_COMPLEXA|Proteina-Complexa|install_proteina_complexa|false|NVIDIA flow matching + test-time compute binder design (uv venv)"
     "DO_PROTEIN_HUNTER|Protein-Hunter|install_protein_hunter|false|Boltz/Chai hallucination: protein/cyclic/ligand/DNA/RNA binders (conda)"
@@ -3482,12 +3497,20 @@ install_rfd4() {
     # Build-time torch constraint, read from upstream's own pyproject so it
     # cannot drift: source-built dependencies have to compile against the same
     # torch the runtime resolves.
-    local torch_pin constraint
+    local torch_pin constraint runtime_constraint
     torch_pin="$("${RFD4_DIR}/.venv/bin/python" -c \
         "import tomllib; print(next(d for d in tomllib.load(open('${RFD4_DIR}/pyproject.toml','rb'))['project']['dependencies'] if d.startswith('torch')))")" \
         || { print_fail "Could not read the torch pin from ${RFD4_DIR}/pyproject.toml"; return 1; }
     constraint="$(mktemp)"
     printf '%s\n' "${torch_pin}" > "${constraint}"
+
+    # Runtime constraint. Our pinned RFD4 asks for atomworks>=3.0.4,<4; upstream
+    # tightened that to <3.1 after our pin ("AtomWorks 3.1 changes CIF IO and
+    # selects Biotite 2's incompatible structure API"). Without this, a fresh
+    # install of the SAME pin resolves 3.1 and breaks, so the bound is carried
+    # here rather than by moving the pin. 3.0.4 is what we validated against.
+    runtime_constraint="$(mktemp)"
+    printf '%s\n' "atomworks<3.1" > "${runtime_constraint}"
 
     # env -u CONDA_PREFIX -u VIRTUAL_ENV: this installer activates conda for
     # almost everything, and uv resolves a target environment from those before
@@ -3495,16 +3518,21 @@ install_rfd4() {
     # an unrelated conda env. --python states the interpreter regardless.
     run_logged "Installing RFD4-Proteina (editable, all-cuda13, torch ${RFD4_TORCH_BACKEND})" \
         env -u CONDA_PREFIX -u VIRTUAL_ENV \
-            bash -c "cd '${RFD4_DIR}' && .venv/bin/uv pip install --python .venv/bin/python --build-constraint '${constraint}' --torch-backend '${RFD4_TORCH_BACKEND}' -e '.[all-cuda13]'" \
-        || { rm -f "${constraint}"; print_fail "RFD4-Proteina install failed — see ${LOG_FILE}"; return 1; }
-    rm -f "${constraint}"
+            bash -c "cd '${RFD4_DIR}' && .venv/bin/uv pip install --python .venv/bin/python --build-constraint '${constraint}' --constraint '${runtime_constraint}' --torch-backend '${RFD4_TORCH_BACKEND}' -e '.[all-cuda13]'" \
+        || { rm -f "${constraint}" "${runtime_constraint}"; print_fail "RFD4-Proteina install failed — see ${LOG_FILE}"; return 1; }
+    rm -f "${constraint}" "${runtime_constraint}"
 
     # Weights. Public HF repo, no token needed, pinned to the revision
     # upstream's own configs/inference.yaml names — so prefetching here gets
     # exactly what a run would otherwise fetch on first use.
-    print_warn "RFD4-Proteina's WEIGHTS LICENCE HAS NOT BEEN VERIFIED."
-    print_warn "  The BSD-3 licence covers the CODE only. Read the terms on"
-    print_warn "  https://huggingface.co/${RFD4_HF_REPO} before any publication or commercial use."
+    # Weights licence: VERIFIED BSD-3 (checked 2026-12-13). The LICENSE file in the
+    # HF repo is plain BSD 3-Clause, "Copyright (c) 2026, Institute for Protein
+    # Design, University of Washington", and it is byte-identical at the revision
+    # pinned above (md5 eaf2dca47abd1146e8be68c2e7fa2006 at both main and
+    # ${RFD4_HF_REVISION:0:7}). The model card's third-party exception is scoped to
+    # alphafold2/runtime/, openfold3/runtime/ and openfold3/weights/ — none of which
+    # this installer fetches; it takes only the native bundle below.
+    print_ok "RFD4-Proteina weights: BSD-3 (nvidia/${RFD4_HF_REPO#*/}, verified at the pinned revision)"
     mkdir -p "${RFD4_WEIGHTS_DIR}"
     run_logged --retries 3 "Downloading RFD4 weights (1.7 GB, revision ${RFD4_HF_REVISION:0:7})" \
         env HF_HOME="${RFD4_WEIGHTS_DIR}" "${RFD4_DIR}/.venv/bin/hf" \
@@ -3542,7 +3570,8 @@ install_rfd4() {
     print_ok "RFD4-Proteina installation complete"
     print_ok "  Usage: rfd4 inputs=input.yaml num_replicates=4 batch_size=1 out_dir=./runs/<name>"
     print_warn "  Validated by ONE 4-design run on ONE x86 node. Treat the first campaign as a test,"
-    print_warn "  and check the weights licence (above) before relying on any output."
+    print_warn "  so treat the first campaign as a test. Code and weights are BSD-3; the model"
+    print_warn "  card's optional third-party assets are not fetched here."
 }
 
 _write_rfd4_shortcut() {

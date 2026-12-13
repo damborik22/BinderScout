@@ -97,16 +97,23 @@ nothing in `tests/test_pinned_versions.py` pins the BindCraft 2 commit or instal
 
 The history splits cleanly, and the split *is* the recommendation.
 
-**`da0f092..v0.3.2`, 12 commits (adopt).** `f5d3c46` fixes a silent-wrong: `binding` was dropped
-whenever a chain also declares `not_binding` — a path our own configurator-generated YAML can
-hit, which would quietly design against no epitope. Plus range-token validation (`e7717ae`), a
+**`da0f092..v0.3.2`, 12 commits (adopt).** `f5d3c46` fixes a silent-wrong: `binding` was in an `elif` after
+`not_binding`, so a chain declaring both got only `not_binding` and its epitope was discarded.
+**Corrected after the survey:** our configurator emits `binding:` under `binding_types:`
+(`configurator/configurator.py:1967`) and never emits `not_binding`, so a
+configurator-generated YAML does **not** hit this. It bites a hand-written specificity YAML,
+which is the one place we would write both. Plus range-token validation (`e7717ae`), a
 refold-RMSD alignment-weight bug (`c57461e`, `target_mask` passed where `align_weights` belonged;
 magnitude on a real pool unverified), and gemmi 0.6/0.7 compatibility — our `gemmi==0.6.5` pin is
 the reason that one matters. No new config surface, no new dependency, no new weights.
 
-One judgement call inside it: the recommended nanobody scaffold set **drops 8coh and 8z8v**, two
-of the four our configurator hardcodes, for gontivimab/isecarosmab/sonelokimab — whose scaffold
-structures are *predicted* rather than experimental. Surface that tradeoff; do not adopt silently.
+One judgement call inside it: upstream's own example switches its recommended nanobody
+scaffold set away from 8coh and 8z8v — two of the four our configurator hardcodes — to
+gontivimab/isecarosmab/sonelokimab, whose scaffold structures are *predicted* rather than
+experimental. **Corrected after the survey:** the 8coh and 8z8v files are **not** deleted at
+v0.3.2 (verified with `git ls-tree`), only the example's `path:` list changes, so
+`copy_nanobody_scaffolds` and `NANOBODY_SCAFFOLD_NAMES` keep working untouched. What changed is
+a recommendation, not an interface. Surface the tradeoff; do not switch silently.
 
 **`v0.3.2..head`, 153 commits in five weeks (blocker for a wholesale bump).** For every
 `*-anything` polymer protocol, interface iPTM and min-interface-PAE ranking are **replaced** by

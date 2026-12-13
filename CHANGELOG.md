@@ -15,6 +15,52 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Four upstream pins moved, after a read of every pinned tool (2026-12-13).** The survey is
+  `docs/upstream_pin_review.md`; the Mosaic pin has its own, `docs/mosaic_upstream_review.md`,
+  and did **not** move (upstream put Boltz-2 on jfold, so a bump there is a port, not a version
+  bump, and Boltz-2 is one of the three ranking engines). Nothing was installed and no GPU ran
+  for either document, so both mark what they could not verify.
+  - **Protein-Hunter `d4bd951` -> `a3e048e`.** One source change in a year: `19c9ed4` makes the
+    interface ipTM the max of the two PAE directions instead of their mean. The optimistic
+    direction is the standard reading and the two directions are genuinely asymmetric, so this is
+    a fix — but that value selects the best design per run and decides which rows cross
+    `--high_iptm_threshold` into `summary_high_iptm.csv`, the file our extractor reads. Since
+    `max >= mean`, that fixed 0.8 gate gets more permissive: **a pool extracted before this pin
+    and one after are not composed on the same rule.** Our ranking is untouched — a tool's own
+    ipTM never enters `consensus_iptm_mean`.
+  - **BoltzGen `da0f092` -> `31d9d9b` (v0.3.2).** Twelve commits. `f5d3c46` fixes `binding` being
+    discarded whenever a chain also declares `not_binding` (it was an `elif`); our configurator
+    emits only `binding`, so this bites a hand-written specificity YAML rather than a generated
+    one. Also range-token validation, a `weighted_minimum_rmsd` alignment-weight fix and gemmi
+    0.6/0.7 compatibility. **Deliberately not upstream head:** the 153 commits after v0.3.2
+    replace BoltzGen's internal iPTM/PAE ranking with ESMFold2 ipSAE (~33 GB more disk, network
+    on first use) and colon-join multi-chain sequences, which changes the extractor contract.
+    `_patch_boltzgen` is still required — the unclosed-handle pattern is present at v0.3.2 and
+    upstream's own fix (`a3149cf`) lands after it.
+  - **BindCraft 2 `v1.0.1` -> `v1.0.4`.** Upstream fixed our aarch64 blocker by name: `3a84a6b`
+    guards `float('[N/A]')` with `except ValueError`, citing their issue #23 and "a DGX Spark GB10
+    could not start a run at all", and `campaign_subbatch_size` — the second call site our guard
+    had to cover — is gone. The run script still passes both `auto_multi_gpu=false` and
+    `subbatch_size=null` until a GB10 campaign on v1.0.4 confirms the fix. Also in those 140
+    commits: XLA autotuning no longer disabled (so the ~7.4 min/trajectory aarch64 figure is
+    stale, not confirmed) and two settings renamed (`initial_guess` -> `hard_target`, `bigbang` ->
+    `large_complex`).
+  - **RFD4-Proteina: the weights licence is BSD-3, verified.** Not a pin move. The HF repo's
+    `LICENSE` is plain BSD 3-Clause (IPD / University of Washington) and is byte-identical at the
+    revision we pin, not only at `main`; the model card's third-party exception covers only assets
+    this installer never fetches. Both installers, `CLAUDE.md` and the tool table said
+    "unverified"; they now say BSD-3.
+  - **Not moved, with reasons recorded:** Mosaic (a port), AF3 (189 commits; the one interesting
+    commit claims a Blackwell unified-memory fix on upstream's word alone), RFD3 (1.0.0 is a
+    breaking repackage; resume is fixed from 0.1.10), Protenix 2.0.0 (excluded on licence),
+    PXDesign (zero upstream commits), Proteina-Complexa (none of our blockers moved, so
+    `pc_jax_compat.py` stays), BindCraft 1 (dormant; we already carry the one fix as a patch),
+    TmProt, usearch12, PyRosetta (already the newest quarterly) and `uv`.
+  - **The largest finding is not a pin at all:** biohub `esm` v3.5.1 drops the forked
+    `transformers` dependency for mainline `transformers>=5.16.0`, which is the fix for the
+    ESMFold2 fork being missing on one of three x86_64 boxes. That is a port of
+    `refold_esmfold2.py`, not a version bump, and it is not done.
+
 - **TmProt is standard: `--tool all` now installs it, on both platforms.** It was opt-in. It stays an advisory
   label (`tmprot_*` columns); it never filters or ranks, and `evaluate.sh` still runs it only when the
   `binder-eval-tmprot` env exists. TmProt is GPL-3.0, so it is cloned and installed, never redistributed
@@ -112,6 +158,12 @@ confirmed by the owner. Protenix fits the 24 GB card class that ESMFold2 already
   opt-in installer and refold (2026-11-07)" (`Evaluator/docs/second_engine_benchmark_runbook.md`).
 
 ### Fixed
+
+- **RFD4-Proteina: a fresh install of the pin we validated could resolve a broken `atomworks`.**
+  Our pinned RFD4 asks for `atomworks>=3.0.4,<4`; upstream tightened that to `<3.1` after our pin
+  ("AtomWorks 3.1 changes CIF IO and selects Biotite 2's incompatible structure API"), so an
+  install done today got 3.1 against code validated on 3.0.4. Both installers now pass
+  `atomworks<3.1` as a resolution constraint, carrying the bound without moving the pin.
 
 - **TmProt could not be installed from a clean clone.** Both installers pinned a commit (`02d4c12`) that is
   not in upstream, so the checkout failed ("reference is not a tree") and `--tool tmprot`, now part of
