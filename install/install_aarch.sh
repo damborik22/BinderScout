@@ -512,7 +512,7 @@ DGX Spark (aarch64) edition. CUDA ${CUDA_VERSION}. Tools are cloned from upstrea
                                        are not used). Needs a C/C++ toolchain.
   --bc2-source  Where BindCraft 2's source is: a .zip, an unpacked directory, or a
                 git URL. Equivalent to exporting BINDCRAFT2_SOURCE. Optional —
-                defaults to https://github.com/PacesaLab/BindCraft2 at v1.0.1.
+                defaults to https://github.com/PacesaLab/BindCraft2 at v1.0.4.
   --second-engine NAME
                 Install the named second refold engine: protenix. The same as
                 --tool NAME; opt-in, never in --tool all, licence shown and accepted

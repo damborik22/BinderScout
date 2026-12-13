@@ -460,7 +460,7 @@ the parameter sweep.
 | Tool | Method | Key papers/repos |
 |---|---|---|
 | **BindCraft** | AF2 hallucination + MPNN sequence design + PyRosetta filtering | `martinpacesa/BindCraft` |
-| **BindCraft 2** | A rewrite of BindCraft, not a new version: AF2 hallucination + MPNN, JAX only, no PyRosetta. Ranks its own designs on `i_pDAE` | [PacesaLab/BindCraft2](https://github.com/PacesaLab/BindCraft2) — source-available (hosting-restricted), cloned at `v1.0.1`, not vendored |
+| **BindCraft 2** | A rewrite of BindCraft, not a new version: AF2 hallucination + MPNN, JAX only, no PyRosetta. Ranks its own designs on `i_pDAE` | [PacesaLab/BindCraft2](https://github.com/PacesaLab/BindCraft2) — source-available (hosting-restricted), cloned at `v1.0.4`, not vendored |
 | **BoltzGen** | Boltz-1 structure diffusion + flow matching for binder generation | `HannesStark/boltzgen` |
 | **Mosaic** | JAX-based Boltz-2 gradient hallucination (no internal AF2 cross-val) | `escalante-bio/mosaic` |
 | **PXDesign** | Protenix-based de novo binder design (diffusion + MPNN + AF2 eval) | `bytedance/PXDesign` |
@@ -834,7 +834,7 @@ binderscout install --second-engine protenix #   second slot; NOT in --tool all)
 binderscout install --tool rfd4              # install RFD4-Proteina (ninth tool; opt-in,
                                              # aarch64 installable and run, NOT in --tool all; code and weights BSD-3)
 binderscout install --tool bindcraft2        # install BindCraft 2 (eighth tool), cloned from upstream
-# Clones https://github.com/PacesaLab/BindCraft2 at v1.0.1. Its licence is its own
+# Clones https://github.com/PacesaLab/BindCraft2 at v1.0.4. Its licence is its own
 # (hosting-restricted), so BindCraft2/ stays gitignored and nothing of it is committed here.
 # --bc2-source overrides with a .zip, a directory or another git URL (or export $BINDCRAFT2_SOURCE).
 binderscout install --tool esmfold2          # install ESMFold2 refolder individually (default engine; also in --tool all)

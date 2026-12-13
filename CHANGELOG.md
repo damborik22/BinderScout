@@ -60,6 +60,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     `transformers` dependency for mainline `transformers>=5.16.0`, which is the fix for the
     ESMFold2 fork being missing on one of three x86_64 boxes. That is a port of
     `refold_esmfold2.py`, not a version bump, and it is not done.
+  - **The three bumped tools were rebuilt on x86_64 to match their new pins (2026-12-13).** All
+    three are editable installs, and all three bumps are source-only — BoltzGen's only dependency
+    change is `gemmi==0.6.5` -> `>=0.6.5`, BindCraft 2's pyproject changes a version string and
+    drops an `oneapi` extra we never used, Protein-Hunter touches one file — so the checkouts were
+    moved to the pins and the packages re-installed without re-resolving dependencies. Nothing in
+    any environment changed but the recorded version (`boltzgen` 0.3.0 -> 0.3.2, `bindcraft`
+    1.0.1 -> 1.0.4); BindCraft 2's own `install.sh` ran its `selfcheck`, which passed, and jax
+    still takes the GPU. `_patch_boltzgen`'s edit survived the checkout because `writer.py` is
+    byte-identical between the two pins. Verified against the contracts our code depends on:
+    BoltzGen still writes `designed_chain_sequence`, Protein-Hunter still writes
+    `summary_high_iptm.csv` under `--high_iptm_threshold`, BindCraft 2 still writes
+    `3_Ranked/!_Ranked.csv` with lowercase `rank` / `design`, `Binder_Sequence` and `i_pDAE`, and
+    every modality and property the wizard offers still exists. **Not done:** no design campaign or
+    refold has been run on the new pins, and the aarch64 box was not touched.
+  - **Correction: `install --verify` does not compare tool pins.** Its STALE check compares the
+    BinderScout commit recorded in `.install_state/<tool>` against repo HEAD, so a tool whose
+    checkout is older than its pin is not reported, and `--repair --stale` would not have rebuilt
+    these three. Two further gaps found while rebuilding: `install_protein_hunter` reuses any
+    existing checkout unconditionally, and `_stage_bindcraft2_source` is idempotent by design —
+    neither moves a checkout to a new pin, and BindCraft 2's `--force` path would delete the
+    `.venv` with it. So a pin bump does not reach an installed tree through the installer at all;
+    it has to be done in the checkout.
 
 - **TmProt is standard: `--tool all` now installs it, on both platforms.** It was opt-in. It stays an advisory
   label (`tmprot_*` columns); it never filters or ranks, and `evaluate.sh` still runs it only when the

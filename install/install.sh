@@ -472,7 +472,7 @@ Usage: $0 [--tool TOOL] [--cuda VERSION] [--skip-examples] [--yes] [--force]
                                        install one current-generation tool
                   bindcraft2|bc2       BindCraft 2 — the eighth design tool. Cloned
                                        from https://github.com/PacesaLab/BindCraft2
-                                       at v1.0.1; override with --bc2-source (a .zip,
+                                       at v1.0.4; override with --bc2-source (a .zip,
                                        a directory, or another git URL). Installs
                                        editable into BindCraft2/.venv, which makes
                                        that directory permanent. Reuses the AF2
@@ -525,7 +525,7 @@ Usage: $0 [--tool TOOL] [--cuda VERSION] [--skip-examples] [--yes] [--force]
                 its own CUDA wheels; override that with BINDCRAFT2_ACCELERATOR.
   --bc2-source  Where BindCraft 2's source is: a .zip, an unpacked directory, or a
                 git URL. Equivalent to exporting BINDCRAFT2_SOURCE. Optional —
-                defaults to https://github.com/PacesaLab/BindCraft2 at v1.0.1.
+                defaults to https://github.com/PacesaLab/BindCraft2 at v1.0.4.
   --skip-examples
                 Do not prompt to run bundled examples after install.
   --yes, -y     Auto-confirm SAFE prompts (proceed?, run the example?) — for

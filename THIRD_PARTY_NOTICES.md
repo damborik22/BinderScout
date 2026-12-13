@@ -144,7 +144,7 @@ run and are **not** in this repository. Each carries its own terms.
 **BindCraft 2** is source-available under its own licence — not MIT, not
 OSI-approved — so no file of it appears in this repository. It has been public
 since 2026-09-16 at [https://github.com/PacesaLab/BindCraft2](https://github.com/PacesaLab/BindCraft2); the
-installer clones it at `v1.0.1` into a gitignored `BindCraft2/` and installs it
+installer clones it at `v1.0.4` into a gitignored `BindCraft2/` and installs it
 editable there. `--bc2-source` (or `$BINDCRAFT2_SOURCE`) overrides that with a
 `.zip`, a directory, or another git URL.
 

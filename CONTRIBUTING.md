@@ -55,7 +55,7 @@ keeps its own environment. It is installed **editable**, so `BindCraft2/` is not
 a disposable build artefact — the checkout *is* the installation. That directory
 is gitignored and must never be committed — its licence is its own, not this
 repo's MIT. The installer clones it from [https://github.com/PacesaLab/BindCraft2](https://github.com/PacesaLab/BindCraft2)
-at `v1.0.1`; override with
+at `v1.0.4`; override with
 `binderscout install --tool bindcraft2 --bc2-source <zip|dir|git-url>` or by
 exporting `$BINDCRAFT2_SOURCE` once for the host.
 

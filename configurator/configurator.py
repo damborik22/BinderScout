@@ -184,8 +184,8 @@ _BINDCRAFT2_SCAFFOLDED = frozenset({"VHH", "ARP", "scFv", "Fab"})
 # invite a campaign whose output the report cannot rank. That evidence is specific
 # to nanobodies and is NOT assumed to carry to scFv or Fab.
 _BINDCRAFT2_WIZARD_MODALITIES = ("binder", "large_binder", "peptide")
-# Design properties the wizard offers; the other six (bigbang, disulfide_staple,
-# initial_guess, mixed_topology, protease_stable, termini_together) are likewise
+# Design properties the wizard offers; the other six (disulfide_staple, hard_target,
+# large_complex, mixed_topology, protease_stable, termini_together) are likewise
 # --config only. Written as JSON booleans, which is the campaign-file equivalent
 # of BindCraft 2's --<property> command-line switches.
 _BINDCRAFT2_PROPERTIES = ("forced_targeting", "humanize", "termini_accessible")
