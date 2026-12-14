@@ -15,6 +15,55 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **`install --verify` was not verifying the opt-in tools it reported as installed, and the
+  SoluProt build refused the compiler the installer itself told you to get (2026-12-14).** Both
+  surfaced from one question — why an x86_64 box reported SoluProt and TmProt as broken.
+  - **They were never installed there, and `--verify` said something worse than that.** The audit
+    prints `TmProt — tmprot does not import in binder-eval-tmprot`, which reads as a broken
+    package; the env did not exist, so the import failed for the trivial reason. SoluProt's own
+    line (`binder-eval-soluprot env missing`) says it plainly. Both are now installed and verify
+    usable on that box, which needed one real fix to get there:
+  - **`_build_usearch12` demanded a literal `g++` while the preflight accepts conda-forge's
+    prefixed names.** `check_build_toolchain` accepts `x86_64-conda-linux-gnu-g++` on purpose,
+    because the no-root remedy it PRINTS (`mamba create -n build-tools -c conda-forge make
+    gxx_linux-64`) provides only those. The builder looped over `git make g++ gcc` and passed
+    `CXX=g++` to make, so a box with no system compiler could follow the installer's own
+    instructions, clear preflight, and die at the compile on `missing: g++` with a working
+    compiler on PATH. A shared `_resolve_compiler cc|cxx` now answers that question once for both,
+    and the resolved name is what reaches make. SoluProt installed on the first attempt after it.
+    Pinned by `tests/test_installer_usearch_accepts_conda_compilers.py`, mutation-proven against
+    the exact defect (drop the prefixed candidates and the test fails).
+  - **`verify_selected_tools` skipped every unselected registry row, so an installed opt-in tool
+    was never verified.** RFD4-Proteina and Protenix are deliberately outside `--tool all`, and
+    the skip was invisible: `print_tool_status` probes every row and had already printed RFD4 as
+    "installed" above. RFD4 has a full verifier — venv entry point, weights file, exact byte count
+    — and `--verify --tool all` never called it, so a truncated `model.safetensors` would have
+    been reported as an installed tool with nothing looking at it until a design run. `--verify`
+    now also checks a tool whose `.install_state/` marker exists (the marker is the presence
+    signal: it is written only after that tool's own install returned 0) and labels it
+    `(installed, not selected)`. It is reported, never queued: `--repair` and `--repair --stale`
+    act on what `--tool` asked for, so an unselected tool stays out of `VERIFY_STALE` and the
+    broken list and carries its own `--repair --tool <name>` remedy instead — rebuilding an opt-in
+    tool under `--tool all` would install something the operator deliberately did not choose. The
+    sweep is confined to `--verify`, so a one-tool install does not grow thirteen extra probes.
+    Pinned by `tests/test_installer_verify_covers_installed_optin_tools.py`, likewise
+    mutation-proven. Both installers carry the change; `verify_selected_tools` is now
+    byte-identical between them.
+  - **Not fixed:** `print_tool_status` and `verify_tool` still share one predicate, so "installed"
+    and "usable" cannot be told apart for a tool with no marker — which is why an unmarked opt-in
+    tool is skipped silently rather than reported absent.
+  - **`TmProt/` was not gitignored, and TmProt is GPL-3.0.** `install_tmprot` clones it to
+    `<repo>/TmProt`, this repo is MIT, and nothing covered the path — so `git add -A` would have
+    redistributed GPL source under the wrong licence. `BindCraft2/` already carried that note for
+    the same reason (157 files); TmProt's was simply unreachable until the clone first existed in
+    a checkout laid out this way. Now ignored, and pinned by
+    `tests/test_cloned_tool_checkouts_are_gitignored.py`, which **derives** the list from each
+    installer's own `*_DIR="${BINDERSCOUT_DIR}/<name>"` assignments rather than restating it, so a
+    tenth tool cannot be added without its ignore rule. Writing it surfaced a second, harmless
+    case: `FOUNDRY_DIR` names `<repo>/Foundry`, which nothing creates — `rc-foundry` is a pip
+    install, the variable appears only in an `rm -rf` on the uninstall path, and
+    `install_aarch.sh` does not define it at all. Exempted, with that claim asserted.
+
 - **Four upstream pins moved, after a read of every pinned tool (2026-12-13).** The survey is
   `docs/upstream_pin_review.md`; the Mosaic pin has its own, `docs/mosaic_upstream_review.md`,
   and did **not** move (upstream put Boltz-2 on jfold, so a bump there is a port, not a version

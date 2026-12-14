@@ -4396,15 +4396,18 @@ _check_usearch_runs() {
 # it is academic-use-only, which is stricter than what it would replace.
 _build_usearch_v12() {
     print_step "Building open-source USEARCH v12 for the identity feature"
-    local t
-    for t in git make g++ gcc; do
-        if ! command -v "${t}" >/dev/null 2>&1; then
-            print_warn "USEARCH build needs git + make + gcc/g++ (missing: ${t})."
-            print_warn "  Install a toolchain and re-run, or place a 'usearch.x86_64' binary at"
-            print_warn "  ${SOLUPROT_DIR}/usearch.x86_64 (or 'usearch' on PATH)."
-            return 1
-        fi
+    local t _cc _cxx _missing=()
+    for t in git make; do
+        command -v "${t}" >/dev/null 2>&1 || _missing+=("${t}")
     done
+    _cc="$(_resolve_compiler cc)"   || { _cc=""; _missing+=("gcc"); }
+    _cxx="$(_resolve_compiler cxx)" || { _cxx=""; _missing+=("g++"); }
+    if (( ${#_missing[@]} )); then
+        print_warn "USEARCH build needs git + make + gcc/g++ (missing: ${_missing[*]})."
+        print_warn "  Install a toolchain and re-run, or place a 'usearch.x86_64' binary at"
+        print_warn "  ${SOLUPROT_DIR}/usearch.x86_64 (or 'usearch' on PATH)."
+        return 1
+    fi
     local src_dir="${SOLUPROT_DIR}/usearch12-src"
     rm -rf "${src_dir}"
     run_logged --retries 3 "Cloning ${USEARCH12_REPO}" \
@@ -4417,14 +4420,14 @@ _build_usearch_v12() {
     # link is preferred so the binary does not depend on this host's libstdc++;
     # fall back to dynamic where static libs are unavailable.
     if ! run_logged "Compiling usearch12 (static)" \
-        make -C "${src_dir}/src" -j"$(nproc)" CC=gcc CXX=g++; then
+        make -C "${src_dir}/src" -j"$(nproc)" CC="${_cc}" CXX="${_cxx}"; then
         print_warn "Static build failed; retrying without -static"
         # NB: the Makefile appends '-static' to LDFLAGS, and a command-line
         # LDFLAGS= override does NOT win against that '+=' -- so strip it from
         # the Makefile directly, then re-link (objects are already built).
         sed -i 's/[[:space:]]*-static//g' "${src_dir}/src/Makefile"
         run_logged "Compiling usearch12 (dynamic)" \
-            make -C "${src_dir}/src" -j"$(nproc)" CC=gcc CXX=g++ \
+            make -C "${src_dir}/src" -j"$(nproc)" CC="${_cc}" CXX="${_cxx}" \
             || { print_warn "USEARCH v12 build failed"; return 1; }
     fi
     if [[ -x "${src_dir}/bin/usearch12" ]]; then
@@ -5165,28 +5168,63 @@ verify_selected_tools() {
     VERIFY_STALE=()
     echo ""
     echo -e "${BOLD}=== Verifying installed tools ===${RESET}"
-    local spec tool flag fn mkey
+    local spec tool flag fn mkey unselected
     for spec in "${TOOL_REGISTRY[@]}"; do
         IFS='|' read -r flag tool fn _dflt _desc <<< "${spec}"
-        [[ "${!flag}" == true ]] || continue
         # The marker key is the DO_ flag lowercased -- the same formula
         # run_install_step() and repair_tools() use, so it has to stay the same
         # formula here or the audit would read a marker nobody writes.
         mkey="${flag#DO_}"; mkey="${mkey,,}"
+        # An OPT-IN tool that is installed anyway is never named by --tool all, so
+        # this loop used to skip it entirely -- and the skip was invisible, because
+        # print_tool_status probes every registry row and had already printed it as
+        # "installed". The block below is the part that actually reads a tool's venv
+        # and its weights, and it never ran on those rows. RFD4-Proteina is the live
+        # case: it has a full verifier (venv entry point, weights file, exact byte
+        # count) that `--verify --tool all` never called, so a truncated
+        # model.safetensors would be reported as an installed tool and nothing would
+        # look at it until a design run. The MARKER is the presence signal here,
+        # because it exists only where that tool's own install returned 0; with no
+        # marker a verify failure just means "absent", which is not a fault to report.
+        # Confined to --verify, whose whole job is to report what is on disk. After
+        # an install or a repair the selection IS the subject, so sweeping every other
+        # tool there would add thirteen python interpreters and thirteen lines of
+        # "(installed, not selected)" to the tail of a one-tool install.
+        unselected=false
+        if [[ "${!flag}" != true ]]; then
+            [[ "${VERIFY_ONLY}" == true ]] || continue
+            is_tool_marked "${mkey}" || continue
+            unselected=true
+        fi
         if verify_tool "${tool}"; then
+            # An unselected tool is reported, never queued: --repair and
+            # --repair --stale both act on what --tool asked for, and rebuilding an
+            # opt-in tool under `--tool all` would install something the operator
+            # deliberately did not choose. So its findings carry their own remedy
+            # and stay out of VERIFY_STALE and the broken list.
+            local _suffix=""
+            [[ "${unselected}" == true ]] && _suffix=" (installed, not selected)"
             if [[ -n "${VERIFY_NOTE}" ]]; then
-                printf "  %b  %-20s %s\n" "${YELLOW}⚠${RESET}" "${tool}" "usable — ${VERIFY_NOTE}"
+                printf "  %b  %-20s %s\n" "${YELLOW}⚠${RESET}" "${tool}" "usable — ${VERIFY_NOTE}${_suffix}"
             elif tool_marker_is_stale "${mkey}"; then
                 printf "  %b  %-20s %s\n" "${YELLOW}⚠${RESET}" "${tool}" \
-                    "STALE — usable, but installed against $(marker_recorded_sha "${mkey}"); HEAD is $(current_repo_sha)"
-                VERIFY_STALE+=("${tool}")
+                    "STALE — usable, but installed against $(marker_recorded_sha "${mkey}"); HEAD is $(current_repo_sha)${_suffix}"
+                if [[ "${unselected}" == true ]]; then
+                    echo -e "      ${YELLOW}rebuild it with: --repair --stale --tool ${mkey//_/-}${RESET}"
+                else
+                    VERIFY_STALE+=("${tool}")
+                fi
             else
-                printf "  %b  %-20s %s\n" "${GREEN}✓${RESET}" "${tool}" "usable"
+                printf "  %b  %-20s %s\n" "${GREEN}✓${RESET}" "${tool}" "usable${_suffix}"
             fi
         else
             printf "  %b  %-20s %s\n" "${RED}✗${RESET}" "${tool}" "${VERIFY_REASON}"
-            __vst_out+=("${tool}")
-            any=true
+            if [[ "${unselected}" == true ]]; then
+                echo -e "      ${YELLOW}installed but not selected — repair it with: --repair --tool ${mkey//_/-}${RESET}"
+            else
+                __vst_out+=("${tool}")
+                any=true
+            fi
         fi
     done
     [[ "${any}" == false ]]
@@ -5345,6 +5383,28 @@ TOOLCHAIN_TOOLS=(
 #
 # Checked against the SELECTED tools, because the answer differs: a `--tool mosaic`
 # install needs no compiler at all and must not be refused for lacking one.
+# _resolve_compiler cc|cxx
+# The one place that answers "what is this host's C/C++ compiler called". The
+# preflight already accepts conda-forge's prefixed names, because the no-root
+# remedy it prints -- gxx_linux-64 into a throwaway build env -- provides ONLY
+# those. The USEARCH build then demanded a literal `g++` and refused, so a box
+# that followed the installer's own advice passed preflight and failed at the
+# compile with "missing: g++" while a working compiler sat on its PATH. Both read
+# the same candidate list now, and the resolved name is what reaches make.
+_resolve_compiler() {
+    local kind="$1" bin
+    local -a cands
+    if [[ "${kind}" == cxx ]]; then
+        cands=(g++ "${ARCH}-linux-gnu-g++" "${ARCH}-conda-linux-gnu-g++")
+    else
+        cands=(gcc "${ARCH}-linux-gnu-gcc" "${ARCH}-conda-linux-gnu-gcc")
+    fi
+    for bin in "${cands[@]}"; do
+        command -v "${bin}" >/dev/null 2>&1 && { printf '%s\n' "${bin}"; return 0; }
+    done
+    return 1
+}
+
 check_build_toolchain() {
     local needed=() spec flag label why
     for spec in "${TOOLCHAIN_TOOLS[@]}"; do

@@ -7,6 +7,12 @@ BindCraft/
 BindCraft2/
 BoltzGen/
 Mosaic/
+# TmProt is CLONED, never vendored: it is GPL-3.0 and this repo is MIT, so staging it
+# would redistribute GPL source under the wrong licence. The gap only became reachable
+# on 2026-12-14, the first time TmProt was installed into a checkout laid out like this
+# -- `install_tmprot` clones it to TMPROT_DIR=<repo>/TmProt, and a plain `git add -A`
+# would have staged all of it.
+TmProt/
 PXDesign/
 Proteina-Complexa/
 Protein-Hunter/
