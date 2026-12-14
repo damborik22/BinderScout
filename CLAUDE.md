@@ -63,7 +63,7 @@ work, not shipping blockers.
 GPUs for our size regime**; the old ">=100 GB" figure was a preallocation artifact, see the AF3
 memory note below), Protenix refolding removed (Part J reverted — AF3 covers the 2nd-engine
 role; Protenix v1.x returned 2026-11-07 only as the **opt-in** engine of the second slot, AF3 stays the default — see the "Part J reverted" bullet below), Protein-Hunter (Part L) and RFD3 (Part M) installed and configurable. Affinity-from-
-structure-confidence closed as a negative result (Part N). SoluProt is part of `--tool all` and
+structure-confidence closed as a negative result (Part N). SoluProt is part of `--tool all` and, since 2026-12-14, is ticked in the interactive menu too;
 both platforms build USEARCH v12 from source. Proteina-Complexa installs and **runs** on aarch64
 as of 2026-10-04 (opt-in; throughput still unmeasured — see the aarch64 entry, which has been
 wrong three times). **Both BindCraft 1 and PXDesign run on the GPU on DGX Spark** — each
@@ -838,7 +838,8 @@ binderscout install --tool bindcraft2        # install BindCraft 2 (eighth tool)
 # (hosting-restricted), so BindCraft2/ stays gitignored and nothing of it is committed here.
 # --bc2-source overrides with a .zip, a directory or another git URL (or export $BINDCRAFT2_SOURCE).
 binderscout install --tool esmfold2          # install ESMFold2 refolder individually (default engine; also in --tool all)
-binderscout install --tool soluprot          # install SoluProt screen alone (also in --tool all; x86 + aarch64)
+binderscout install --tool soluprot          # install SoluProt screen alone (also in --tool all AND ticked
+                                             # in the interactive menu since 2026-12-14; x86 + aarch64)
 binderscout install --tool tmprot            # install the TmProt melting-temperature screen (standard:
                                              # in --tool all; GPL-3.0, cloned not vendored)
 binderscout install --verify --tool all      # audit what is on disk and exit; installs nothing

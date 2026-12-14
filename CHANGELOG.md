@@ -63,6 +63,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     case: `FOUNDRY_DIR` names `<repo>/Foundry`, which nothing creates — `rc-foundry` is a pip
     install, the variable appears only in an `rm -rf` on the uninstall path, and
     `install_aarch.sh` does not define it at all. Exempted, with that claim asserted.
+  - **The interactive menu now ticks SoluProt, as `--tool all` already did (owner decision,
+    2026-12-14).** A registry row's fourth field is the MENU default only; `--tool all` sets its
+    own flags in the `all)` arm, whose comment calls SoluProt "a first-class part of the
+    pipeline". The two had drifted, so an operator who ran `binderscout install` and accepted the
+    defaults got a pipeline silently missing the `soluprot_score` column the report documents.
+    Flipped in both installers. It adds no new preflight requirement: AF3 was already ticked and
+    is already in `TOOLCHAIN_TOOLS`, so the default menu selection has needed a C/C++ toolchain
+    all along. `tests/test_installer_all_arm_and_menu_defaults_agree.py` now derives the `all)`
+    arm's flags from the arm itself (the two platforms ship different `all` sets) and requires
+    each to be ticked or named in an exemption table with its reason — so a tenth tool cannot
+    join `all` while the menu quietly leaves it out. **Still unticked, deliberately and not
+    fixed here:** PXDesign on both platforms, plus BindCraft 2, Proteina-Complexa and
+    Protein-Hunter on x86_64 are installed by `--tool all` while the menu leaves them off. Each
+    is a heavyweight install and none was asked to change, so they are listed in that exemption
+    table rather than left implicit.
 
 - **Four upstream pins moved, after a read of every pinned tool (2026-12-13).** The survey is
   `docs/upstream_pin_review.md`; the Mosaic pin has its own, `docs/mosaic_upstream_review.md`,

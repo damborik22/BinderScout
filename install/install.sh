@@ -302,7 +302,7 @@ TOOL_REGISTRY=(
     "DO_AF3|AF3|install_af3|true|AlphaFold 3 refold engine -- builds the env; the weights are gated and requested separately (conda)"
     "DO_ESMFOLD2|ESMFold2|install_esmfold2|true|DEFAULT refold engine -- the cross-engine gate needs 3 engines (conda)"
     "DO_PROTENIX|Protenix|install_protenix|false|Protenix v1.x refold engine, opt-in replacement for AF3 as the second engine (conda; Apache-2.0 v1.x, ~2 GB weights, needs a C compiler)"
-    "DO_SOLUPROT|SoluProt|install_soluprot|false|Sequence-only E. coli solubility screen, pre-refold (conda, Python 3.7)"
+    "DO_SOLUPROT|SoluProt|install_soluprot|true|Sequence-only E. coli solubility screen, pre-refold (conda, Python 3.7)"
     "DO_TMPROT|TmProt|install_tmprot|true|Sequence-only melting-temperature screen, advisory only (conda; GPL-3.0, not redistributed)"
 )
 

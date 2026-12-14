@@ -56,8 +56,13 @@ def test_the_resolver_accepts_the_names_the_preflight_accepts(platform, tmp_path
         f.write_text("#!/bin/sh\nexit 0\n")
         f.chmod(0o755)
 
-    probe = f"{script}\nARCH={arch}\n_resolve_compiler cc\n_resolve_compiler cxx\n"
-    r = run_bash(probe, {"PATH": f"{fake}:/usr/bin:/bin", "LC_ALL": "C"}, tmp_path)
+    # PATH is narrowed on the CALLS, not on the shell: bash itself must stay findable, and the
+    # point of this test is a box where ONLY the prefixed compilers exist. Leaving /usr/bin on
+    # the function's own PATH made it depend on the host -- it passed on a box with no system
+    # gcc and failed the moment build-essential was installed there (2026-12-14), which is the
+    # host telling the truth, not the resolver changing.
+    probe = f'{script}\nARCH={arch}\nPATH="{fake}" _resolve_compiler cc\nPATH="{fake}" _resolve_compiler cxx\n'
+    r = run_bash(probe, {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}, tmp_path)
 
     assert r.returncode == 0, r.stdout + r.stderr
     assert r.stdout.split() == [f"{arch}-conda-linux-gnu-gcc", f"{arch}-conda-linux-gnu-g++"], r.stdout
@@ -74,8 +79,10 @@ def test_the_resolver_prefers_the_system_compiler_when_there_is_one(platform, tm
         f.write_text("#!/bin/sh\nexit 0\n")
         f.chmod(0o755)
 
-    probe = f"{script}\nARCH={arch}\n_resolve_compiler cc\n_resolve_compiler cxx\n"
-    r = run_bash(probe, {"PATH": f"{fake}:/usr/bin:/bin", "LC_ALL": "C"}, tmp_path)
+    # Narrowed for the same reason: the preference must be shown against THIS fake PATH, where
+    # both shapes exist, not against whatever the host happens to have in /usr/bin.
+    probe = f'{script}\nARCH={arch}\nPATH="{fake}" _resolve_compiler cc\nPATH="{fake}" _resolve_compiler cxx\n'
+    r = run_bash(probe, {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}, tmp_path)
 
     assert r.stdout.split() == ["gcc", "g++"], r.stdout
 
