@@ -271,7 +271,7 @@ binderscout install   [--tool bindcraft|bindcraft2|boltzgen|mosaic|pxdesign|prot
                      [--tool af3|soluprot|tmprot]      # extra evaluator engines (esmfold2, af3, soluprot and tmprot ship in --tool all)
                      [--tool protenix | --second-engine protenix]  # opt-in Protenix v1.x as the second refold engine (not in --tool all)
                      [--cuda VERSION] [--standalone] [--system-conda] [--yes] [--skip-examples]
-                     [--skip-preflight] [--force] [--verify] [--repair] [--stale] [--add-to-path]
+                     [--skip-preflight] [--force] [--verify] [--adopt] [--repair] [--stale] [--add-to-path]
 binderscout configure [options passed through to configurator.py]
 binderscout status    [--hosts a,b] [--local] [--json] [--html FILE] [--watch [SECS]] [--timeout SECS]
 binderscout evaluate  <binder-compare args>             # passthrough, e.g. run / extract / report / autosize
@@ -303,6 +303,7 @@ Options:
 | `--skip-preflight` | Skip the disk / GPU / network / toolchain checks run before anything is downloaded |
 | `--add-to-path` | Append the shortcuts dir to `PATH` in `~/.bashrc`. An interactive install does this anyway; a `--yes` or non-TTY run (CI, a verification clone) does not write that line and only prints the `export PATH=` line, so it cannot take over an account's `PATH`. |
 | `--verify` | Audit what is actually on disk for the selected tools and exit, checking the artifact each tool needs to **run** (weights, env, venv) rather than that its entry point answers. Non-zero exit if anything is unusable; installs nothing. |
+| `--adopt` | Only with `--verify`: write the `.install_state` marker for any tool the audit **proves** usable but that has no marker. Marker enforcement is all-or-nothing per machine while the markers themselves are written per tool install, so the first install on a machine with older tools makes every one of them read as missing in the TUI while `--verify` still calls them usable. `--verify --adopt --tool all` converges the marker set on the truth without reinstalling anything. Opt-in because a plain `--verify` creates nothing — it reports such a tool and names this remedy instead. The recorded commit is `unknown` (an adopted install was not built by this run, so it reads as *not* stale); Protenix is refused, because its marker also records an accepted licence; an existing marker is never overwritten; and nothing is adopted on a machine with no markers at all, where enforcement is off and adopting one tool would orphan the rest. |
 | `--repair` | The same audit, then re-install only the tools that failed it and verify again. The cheap recovery path for a half-built environment — far cheaper than `--force`. |
 | `--stale` | Only with `--repair`: ALSO re-install tools whose `.install_state` marker records a different commit than `HEAD`. Off by default on purpose — staleness is commit *inequality*, so one `git pull` marks every tool stale at once and this would rebuild the whole set. A stale tool still runs; `--verify` reports it either way. |
 | `--force` | Let `--yes` accept the destructive prompts too: re-clones tool repos and re-creates conda envs, **deleting what is there — including `BindCraft/params/*.npz`, ~4 GB of AF2 weights**. Reach for `--repair` first. |

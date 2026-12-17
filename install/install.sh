@@ -248,6 +248,7 @@ CONDA_READONLY=false     # set by main for --verify / --uninstall: never install
 NO_CONDA=false           # set by main when a read-only mode found no conda: conda-backed tools are reported, not checked
 REPAIR_MODE=false        # --repair: audit, then re-install only what is broken
 REPAIR_STALE=false       # --stale: let --repair ALSO rebuild tools built against another commit
+ADOPT_MARKS=false        # --adopt: let --verify WRITE a marker for a tool it proved usable (see adopt_tool_mark)
 TOOL_SPECIFIED=false
 SECOND_ENGINE=""         # --second-engine NAME: selects that engine's --tool row (see SECOND_ENGINE_VALID)
 TOOL_ALL=false         # --tool all was given; uninstall widens this to every optional add-on   # set to true when --tool is passed on CLI
@@ -440,6 +441,10 @@ while [[ $# -gt 0 ]]; do
             REPAIR_STALE=true
             shift
             ;;
+        --adopt)
+            ADOPT_MARKS=true
+            shift
+            ;;
         --repair)
             REPAIR_MODE=true
             shift
@@ -542,6 +547,16 @@ Usage: $0 [--tool TOOL] [--cuda VERSION] [--skip-examples] [--yes] [--force]
                 venv) rather than that its entry point exists: an rfd3 CLI that
                 answers while its weights dir is empty is not an install.
                 Exits non-zero if anything is unusable. Installs nothing.
+  --adopt       With --verify: write the .install_state marker for any tool the audit
+                PROVES usable but that has no marker. Enforcement of those markers is
+                all-or-nothing per box while the markers themselves are written per
+                tool install, so the first install on a box with older tools makes
+                every one of them read as missing in the TUI while --verify still
+                calls them usable. "--verify --adopt --tool all" converges the marker
+                set on the truth without reinstalling anything. The recorded commit is
+                "unknown", because an adopted install was not built by this run;
+                Protenix is refused (its marker also records an accepted licence); and
+                an existing marker is never overwritten.
   --repair      Same audit, then re-install only the tools that failed it, and
                 verify again. Use after a network drop or a partial run; it is
                 far cheaper than --force, which rebuilds everything including
@@ -5244,6 +5259,16 @@ verify_selected_tools() {
                 else
                     VERIFY_STALE+=("${tool}")
                 fi
+            elif [[ "${ADOPT_MARKS}" == true ]] && any_tool_marked && ! is_tool_marked "${mkey}" \
+                && adopt_tool_mark "${mkey}"; then
+                printf "  %b  %-20s %s\n" "${GREEN}✓${RESET}" "${tool}" \
+                    "usable${_suffix} — ADOPTED: marker written, the TUI reported it missing until now"
+            elif any_tool_marked && ! is_tool_marked "${mkey}"; then
+                # Usable, but invisible to every marker-aware reader on a box that holds any
+                # marker at all. Reported rather than fixed, because --verify writes nothing
+                # (tests/test_installer_verify_is_read_only.py); --adopt is the fix.
+                printf "  %b  %-20s %s\n" "${YELLOW}⚠${RESET}" "${tool}" \
+                    "usable, but NOT MARKED — the TUI reports it missing; adopt it with: --verify --adopt --tool ${mkey//_/-}${_suffix}"
             else
                 printf "  %b  %-20s %s\n" "${GREEN}✓${RESET}" "${tool}" "usable${_suffix}"
             fi
@@ -5340,6 +5365,51 @@ mark_tool_installed() {
 }
 
 is_tool_marked() { [[ -f "${INSTALL_STATE_DIR}/$1" ]]; }
+
+# True when this BOX holds at least one marker, i.e. marker enforcement is ON here.
+# tui/app.py:_detect_tools switches on exactly this condition, so adoption and the
+# unmarked-tool notice both have to read it: on a box with no markers at all nothing
+# is enforced, every unmarked env is still reported installed, and there is nothing
+# to reconcile -- warning there would be a false alarm, and adopting a single tool
+# there would write the FIRST marker and orphan every other install, which is the
+# very defect adoption exists to repair.
+any_tool_marked() {
+    [[ -d "${INSTALL_STATE_DIR}" ]] || return 1
+    compgen -G "${INSTALL_STATE_DIR}/*" > /dev/null
+}
+
+# adopt_tool_mark <key>
+# Write a marker for a tool that --verify has just PROVED usable but that has no
+# marker. This closes an all-or-nothing hole: marker enforcement switches on per
+# BOX as soon as any marker exists (tui/app.py:_detect_tools requires a marker AND
+# its own probe from then on), but markers are written per TOOL INSTALL. So the
+# first new install on a box with pre-existing installs flips enforcement on and
+# silently orphans every older one -- the installer still calls them usable while
+# the TUI calls them missing. Measured on four machines on 2026-12-17: the only box
+# whose TUI was correct was the one with no markers at all, and our own one-tool
+# RFD4 repair had just made eight working tools invisible on another.
+#
+# The commit field is written as "unknown", which is NOT a placeholder: it is the
+# truth. An adopted install was not built by this run, so the commit it was built
+# against cannot be known, and marker_recorded_sha()/tool_marker_is_stale() already
+# read "unknown" as unknowable and answer "not stale" -- the conservative answer,
+# since claiming HEAD would hide a genuinely stale build and claiming a difference
+# would re-install ~4 GB of weights on no evidence. The reason is recorded on a
+# second line for whoever reads the file; every marker reader looks at line 1 only.
+#
+# Protenix is deliberately excluded: its marker also carries the licence text that
+# was shown and the time it was accepted (_protenix_append_licence), and --verify
+# cannot manufacture an acceptance nobody gave. An unmarked-but-usable Protenix
+# therefore stays unadopted and keeps being reported each run.
+adopt_tool_mark() {
+    local key="$1"
+    [[ "${key}" == protenix ]] && return 1
+    mkdir -p "${INSTALL_STATE_DIR}"
+    {
+        printf '%s\t%s\n' "$(date -Is)" unknown
+        printf '%s\n' "adopted by --verify: proved usable, install commit unknown"
+    } > "${INSTALL_STATE_DIR}/${key}"
+}
 
 # The marker has recorded WHICH COMMIT the install succeeded against since it was
 # introduced, but nothing ever read that field back -- is_tool_marked() tests file

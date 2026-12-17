@@ -220,8 +220,21 @@ BinderScout/
 - `.install_state/` — one file per tool, written by the installer only after that tool's
   install returned 0. A conda env DIRECTORY is not an install (conda creates it when it
   starts solving and leaves it behind when the solve fails), so `detect_installs()` and
-  the TUI require a marker **and** their own probe. Enforcement switches on only once at
-  least one marker exists, so every env that predates this keeps working untouched
+  the TUI require a marker **and** their own probe. **Enforcement is all-or-nothing per BOX
+  while markers are written per TOOL INSTALL, and the note that used to sit here — "enforcement
+  switches on only once at least one marker exists, so every env that predates this keeps working
+  untouched" — was true only until the first marker arrived.** The moment one does, every
+  unmarked env on that box reads as missing. Measured on four machines 2026-12-17: the only one
+  whose TUI was correct had no markers at all; the three with partial sets showed 4 of 9, 4 of 9
+  and 1 of 9 installed while `install --verify` called every tool on them usable. **The remedy is
+  `binderscout install --verify --adopt --tool all`**, which since 2026-12-17 ADOPTS any tool its
+  own probe proves usable (writing the marker with commit `unknown`, which reads as "not stale"),
+  so a box converges on the truth without reinstalling anything. `--adopt` is opt-in because a
+  plain `--verify` creates nothing — it only reports an unmarked-but-usable tool and names this
+  remedy. Both the adoption and that notice wait for the box to hold at least one marker already:
+  with none, enforcement is off and adopting a single tool would write the first marker and orphan
+  the rest. Protenix is excluded — its marker also records an accepted licence `--verify` cannot
+  manufacture — and an existing marker is never overwritten
 - `refold_boltz2/` — intermediate refolding outputs
 
 ### Environment isolation (critical)

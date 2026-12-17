@@ -15,6 +15,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **`.install_state` marker enforcement is all-or-nothing per BOX, but markers are written per
+  TOOL INSTALL — so the first new install on a box with older tools silently orphaned every one of
+  them (2026-12-17).** `tui/app.py:_detect_tools` states the rule in its own docstring: "once any
+  marker exists, a tool needs both a marker and its probe". That was written so that envs predating
+  markers keep working, and it does hold while a box has no markers at all. It breaks the moment one
+  arrives. Measured across four machines while bringing them all to HEAD: the only machine whose TUI
+  reported correctly was the one with **no** markers, which read all eight design tools as
+  installed. On the three with partial marker sets the TUI reported 4 of 9, 4 of 9 and **1 of 9**,
+  while `install --verify` on those same boxes reported every tool usable. The 1-of-9 box had held
+  zero markers until our own single-tool RFD4 repair wrote the first one that morning, which made
+  eight working tools invisible. Nothing was wrong with any install; the bookkeeping was wrong.
+  **`binderscout install --verify --adopt` now adopts a tool the audit has proved usable**: where
+  its own probe passes and no marker exists, `adopt_tool_mark` writes one, so
+  `--verify --adopt --tool all` converges a box's marker set on the truth without reinstalling
+  anything. **It is opt-in behind `--adopt` because `--verify` creates nothing** — a hard invariant
+  pinned by `tests/test_installer_verify_is_read_only.py`, which exists because `--verify` once
+  downloaded and installed an ~80 MB Miniforge before it looked at the flag. A plain `--verify`
+  therefore only REPORTS an unmarked-but-usable tool and names the remedy, which is the right
+  default for a defect whose whole shape was two readers disagreeing in silence. Four things it
+  deliberately does not do. **Both the adoption and the notice wait for this box to hold at least
+  one marker already**, because on a box with none enforcement is off, every unmarked env is still
+  reported installed, and `--adopt --tool mosaic` there would write the FIRST marker and orphan
+  every other install — the defect itself, produced by its own fix. That was caught by an existing
+  test, not by inspection. The commit
+  field is written as `unknown` rather than HEAD, because an adopted install was not built by this
+  run and its commit cannot be known — `marker_recorded_sha` and `tool_marker_is_stale` already read
+  `unknown` as unknowable and answer "not stale", which is the conservative answer (claiming HEAD
+  would hide a genuinely stale build; claiming a difference would re-install ~4 GB of AF2 weights on
+  no evidence). It refuses **Protenix**, whose marker also records the licence text that was shown
+  and the time it was accepted, and which `--verify` cannot manufacture. And it never overwrites an
+  existing marker, so a real install keeps its recorded commit and its staleness signal. Pinned by
+  `tests/test_verify_adopts_the_tools_it_proves_usable.py` (16 tests, both installers), mutation-
+  proven seven ways: dropping the call site, writing HEAD instead of `unknown`, dropping the
+  Protenix guard, opening the `--adopt` gate by default, dropping the enforcement gate from the
+  adoption or from the notice, and dropping the notice entirely each fail it.
+
 - **`find_conda_base` read the process environment for its home candidates while accepting an
   `environ` argument, which made it answer differently on each box (2026-12-17).** Found because
   `tests/test_one_conda_discovery.py::test_require_skips_a_base_that_lacks_the_named_file` passed
