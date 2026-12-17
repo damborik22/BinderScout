@@ -189,6 +189,19 @@ _BINDCRAFT2_WIZARD_MODALITIES = ("binder", "large_binder", "peptide")
 # --config only. Written as JSON booleans, which is the campaign-file equivalent
 # of BindCraft 2's --<property> command-line switches.
 _BINDCRAFT2_PROPERTIES = ("forced_targeting", "humanize", "termini_accessible")
+# Every property BindCraft 2 reads as a top-level campaign key -- one per preset in
+# BindCraft2/settings/property/, and upstream's own examples/pdl1_disulfide.json passes
+# "disulfide_staple": true exactly this way. The writer used to iterate the wizard subset
+# above, so the six --config-only ones named in the comment were accepted in a config and
+# then silently dropped. Writing them is what makes "--config only" true.
+_BINDCRAFT2_ALL_PROPERTIES = _BINDCRAFT2_PROPERTIES + (
+    "disulfide_staple",
+    "hard_target",
+    "large_complex",
+    "mixed_topology",
+    "protease_stable",
+    "termini_together",
+)
 
 NANOBODY_SCAFFOLDS_SRC = BOLTZGEN_DIR / "example" / "nanobody_scaffolds"
 NANOBODY_SCAFFOLD_NAMES = ["7eow", "7xl0", "8coh", "8z8v"]
@@ -3685,7 +3698,7 @@ def write_bindcraft2_campaign(path: Path, cfg: dict):
     if max_traj:
         campaign["max_trajectories"] = int(max_traj)
 
-    for prop in _BINDCRAFT2_PROPERTIES:
+    for prop in _BINDCRAFT2_ALL_PROPERTIES:
         if cfg.get(f"bindcraft2_{prop}"):
             campaign[prop] = True
 
@@ -4401,7 +4414,29 @@ def write_run_protein_hunter(path: Path, cfg: dict):
     plddt_thr = cfg.get("protein_hunter_plddt_threshold", 0.7)
     percent_x = cfg.get("protein_hunter_percent_X", 80)
     gpu_id = cfg.get("protein_hunter_gpu_id", 0)
-    contact_residues = (cfg.get("protein_hunter_contact_residues") or cfg.get("hotspots", "") or "").strip()
+    # --contact_residues are SEQUENCE POSITIONS, 1-based, not author numbering.
+    # Protein-Hunter never sees a structure: pipeline.py turns each value into a Boltz-2
+    # pocket constraint verbatim ([[chain_id, int(res)]]), and Boltz-2 indexes a chain
+    # supplied as a sequence from 1. cfg["hotspots"] is author numbering, because every
+    # other tool here IS fed a structure, so passing it through was wrong for any target
+    # whose numbering does not start at 1 -- and wrong in the silent direction: a hotspot
+    # past the chain length is a residue that does not exist, not an error. Measured on
+    # Found 2026-12-17: on a target chain of 141 residues numbered 24-164, four of six
+    # author-numbered hotspots landed past the end of the chain.
+    # hotspots_to_epitope_idx is the converter Mosaic already uses (0-based, and
+    # offset-safe for an N-terminal tag); +1 makes it 1-based. An explicit
+    # protein_hunter_contact_residues is taken as already converted and left alone.
+    # boltz_ph/design.py has had --cyclic ("Enable cyclic peptide design") all along; we
+    # simply never wrote it, so a cyclic arm meant hand-editing a generated script, which
+    # then disagrees with its own settings.json. Opt-in: it changes what is designed.
+    cyclic = bool(cfg.get("protein_hunter_cyclic", False))
+    cyclic_arg = " --cyclic" if cyclic else ""
+
+    explicit = (cfg.get("protein_hunter_contact_residues") or "").strip()
+    if explicit:
+        contact_residues = explicit
+    else:
+        contact_residues = ",".join(str(i + 1) for i in (hotspots_to_epitope_idx(cfg) or []))
 
     contact_arg = f' --contact_residues "{contact_residues}"' if contact_residues else ""
 
@@ -4428,6 +4463,7 @@ def write_run_protein_hunter(path: Path, cfg: dict):
     "high_iptm_threshold": {iptm_thr},
     "high_plddt_threshold": {plddt_thr},
     "percent_X": {percent_x},
+    "cyclic": {json.dumps(cyclic)},
     "contact_residues": "{contact_residues}\"""",
         extra_env_inner=f'\nPH_SHA=$(git -C "{_ref(PROTEIN_HUNTER_DIR)}" rev-parse HEAD 2>/dev/null || echo "unknown")',
         gpu_id_var=str(gpu_id),
@@ -4507,7 +4543,7 @@ python boltz_ph/design.py \\
     --high_iptm_threshold {iptm_thr} \\
     --high_plddt_threshold {plddt_thr} \\
     --percent_X {percent_x} \\
-    --save_dir "$PH_DIR_OUT"{contact_arg}
+    --save_dir "$PH_DIR_OUT"{cyclic_arg}{contact_arg}
 
 # Output layout differs between boltz_ph builds: some create a {{name}}/ subdir
 # under --save_dir, some write the summaries straight into --save_dir. Look at
@@ -5508,6 +5544,14 @@ def known_cfg_keys() -> frozenset[str]:
             and isinstance(node.args[0].value, str)
         ):
             keys.add(node.args[0].value)
+
+    # Keys this module reads through an f-string are invisible to the walk above, so the
+    # guard would refuse a config that sets one. BindCraft 2's design properties are the
+    # only such family: write_bindcraft2_campaign reads cfg[f"bindcraft2_{prop}"]. Their
+    # names are a constant in this file, so deriving from it cannot drift either -- and
+    # without this, none of the nine was settable, including the three the wizard prompts
+    # for, which is how "the other six are --config only" came to be false twice over.
+    keys.update(f"bindcraft2_{prop}" for prop in _BINDCRAFT2_ALL_PROPERTIES)
     return frozenset(keys)
 
 

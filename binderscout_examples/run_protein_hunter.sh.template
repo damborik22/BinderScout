@@ -26,6 +26,13 @@
 #                             side MSA via ColabFold). NOT "single_sequence".
 #   {{HIGH_IPTM_THRESHOLD}}   Pass-cutoff for summary_high_iptm.csv (e.g. 0.7)
 #   {{PERCENT_X}}             Max alanine% allowed at sequence init (e.g. 80)
+#   {{CYCLIC_FLAG}}           "--cyclic" for cyclic-peptide design, or empty for
+#                             the default linear binder. boltz_ph takes no value
+#                             for it (argparse store_true), so pass the whole flag
+#                             or nothing. Worth it for short binders: cyclisation
+#                             pre-organises a helix that would otherwise pay the
+#                             folding-entropy cost on binding.
+#   {{CYCLIC}}                true / false — the same choice, for settings.json
 #   {{GPU_ID}}                CUDA device index (e.g. 0)
 
 set -euo pipefail
@@ -110,7 +117,8 @@ cat > "$RUN_DIR/settings.json" <<JSON
     "max_protein_length": {{BINDER_HI}},
     "msa_mode": "{{MSA_MODE}}",
     "high_iptm_threshold": {{HIGH_IPTM_THRESHOLD}},
-    "percent_X": {{PERCENT_X}}
+    "percent_X": {{PERCENT_X}},
+    "cyclic": {{CYCLIC}}
   },
   "env": {
     "conda_env": "binderscout_protein_hunter",
@@ -144,7 +152,7 @@ python boltz_ph/design.py \
     --percent_X {{PERCENT_X}} \
     --gpu_id {{GPU_ID}} \
     --name {{NAME}} \
-    --save_dir "$RUN_DIR"
+    --save_dir "$RUN_DIR" {{CYCLIC_FLAG}}
 
 # Output layout differs between boltz_ph builds: some create a {{NAME}}/
 # subdirectory under save_dir, some write the summaries straight into save_dir.
