@@ -15,6 +15,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **`--verify` called the DEFAULT refold engine broken on every GPU-less host, and the fleet
+  re-measurement that found it corrected two claims in `CLAUDE.md` (2026-12-17).** Surfaced while
+  bringing all four machines to HEAD and auditing every tool on each.
+  - **The esmfold2 class check needs a GPU, and a login node has none.** The arm imports
+    `transformers.models.esmfold2.modeling_esmfold2` and asks whether the model class is there.
+    That import initialises a Triton GPU driver, which raises `RuntimeError: 0 active drivers
+    ([])` on a machine with no card — which every cluster LOGIN node is. On such a node
+    `torch.cuda.is_available()` was correctly `False`, the `esm.models.esmfold2` check above it
+    passed, the install carried the biohub fork, and `--verify` still reported `transformers in
+    binder-eval-esmfold2 has no ESMFold2 model class`. The class (`class ESMFold2Model`) was
+    defined the whole time. The probe is now factored into `_esmfold2_class_probe` — byte-identical
+    in both installers — and falls back to reading the module's SOURCE for the class definition when
+    the import fails for any reason other than `ImportError`. A genuinely absent module or a
+    genuinely missing dependency still raises `ImportError` and still fails, which is what keeps
+    this from becoming a blanket pass. Pinned by
+    `tests/test_verify_esmfold2_class_probe_survives_a_gpuless_host.py` (14 tests), mutation-proven
+    three ways: disabling the fallback, making the source check accept anything, and stopping the
+    arm from calling the probe each fail it.
+  - **`CLAUDE.md` said `load_esmc` sits beside the class in that module. It is a method ON the
+    class.** `hasattr(ESMFold2Model, "load_esmc")` is the probe (which is what `install_esmfold2`
+    already uses to decide not to overwrite a present fork); a module-level
+    `from ... import load_esmc` raises `ImportError` even on a healthy fork, and cost this session
+    an hour chasing a failure that was its own probe. The entry now says which it is.
+  - **Re-measured which boxes carry the fork, from `transformers-*.dist-info/direct_url.json`
+    rather than by importing.** Three of four machines have `github.com/Biohub/transformers` at
+    `3a8956fb4`; one x86_64 box had PyPI `transformers` at the same version string (4.57.6) with no
+    `esmfold2` module at all. **Reinstalling does not fix that** — the fork's git URL 404s, so
+    `install_esmfold2` correctly installs PyPI transformers, warns, and names mirroring the fork
+    from a box that has it as the remedy. Done for that box, with its PyPI copy kept.
+  - **Not fixed:** the `esm.models.esmfold2` check one line above has the same GPU exposure and has
+    not been given the same fallback; it did not fire on the login node tested, so it is recorded
+    rather than changed.
+
 - **`install --verify` was not verifying the opt-in tools it reported as installed, and the
   SoluProt build refused the compiler the installer itself told you to get (2026-12-14).** Both
   surfaced from one question — why an x86_64 box reported SoluProt and TmProt as broken.

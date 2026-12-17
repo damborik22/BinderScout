@@ -5324,6 +5324,37 @@ _env_python_ok() {
     bs_env_lookup "${CONDA_BASE}" "${env}" || return 1
     ( cd / && "${BS_ENV_PREFIX}/bin/python" -c "${code}" ) >/dev/null 2>&1
 }
+
+# The python probe for transformers' ESMFold2 model class. Factored out of the esmfold2
+# verify arm so tests/test_verify_esmfold2_class_probe_survives_a_gpuless_host.py can run
+# the real text against stand-in package trees instead of a copy of it.
+_esmfold2_class_probe() {
+    cat <<'PROBE_PY'
+import importlib, importlib.util, re, sys
+name = "transformers.models.esmfold2.modeling_esmfold2"
+try:
+    module = importlib.import_module(name)
+except ImportError:
+    sys.exit(1)
+except Exception:
+    # The module is PRESENT but will not execute on this host: the esmfold2 stack
+    # initialises a Triton GPU driver at import and raises
+    #   RuntimeError: 0 active drivers ([]). There should only be one.
+    # on a machine with no GPU -- which every cluster LOGIN node is. Measured 2026-12-17 on
+    # a login node whose install was fine (torch.cuda.is_available() correctly False, the
+    # esm.models.esmfold2 check above it passing): --verify reported the DEFAULT refold
+    # engine as having no model class, when `class ESMFold2Model` was defined the whole
+    # time. So ask the source the question this check actually exists to answer. A genuinely
+    # absent module or a genuinely missing dependency raises ImportError above and still
+    # fails, which is what stops this from becoming a blanket pass.
+    spec = importlib.util.find_spec(name)
+    if spec is None or not spec.origin:
+        sys.exit(1)
+    source = open(spec.origin, encoding="utf-8", errors="replace").read()
+    sys.exit(0 if re.search(r"^class (Esm|ESM)Fold2Model\b", source, re.M) else 1)
+sys.exit(0 if (hasattr(module, "EsmFold2Model") or hasattr(module, "ESMFold2Model")) else 1)
+PROBE_PY
+}
 _env_refold_cli_ok() {
     local env="$1" sub="$2"
     bs_env_lookup "${CONDA_BASE}" "${env}" || return 1
@@ -5474,8 +5505,7 @@ sys.exit(0 if (': str' in doc or 'DockingPartners' in src) else 1)"; then
             # 2026-09-27 on transformers 5.17.0: the esm checks above both passed and the
             # DEFAULT refold engine still could not load a model. Accept either name --
             # asserting one would re-break the other direction.
-            elif ! _env_python_ok binder-eval-esmfold2 \
-                    "import importlib, sys; m = importlib.import_module('transformers.models.esmfold2.modeling_esmfold2'); sys.exit(0 if (hasattr(m, 'EsmFold2Model') or hasattr(m, 'ESMFold2Model')) else 1)"; then
+            elif ! _env_python_ok binder-eval-esmfold2 "$(_esmfold2_class_probe)"; then
                 VERIFY_REASON="transformers in binder-eval-esmfold2 has no ESMFold2 model class (looked for EsmFold2Model and ESMFold2Model)"
             elif ! _env_refold_cli_ok binder-eval-esmfold2 refold-esmfold2; then
                 VERIFY_REASON="binder-compare refold-esmfold2 does not run in binder-eval-esmfold2 (evaluate.sh calls it there)"
