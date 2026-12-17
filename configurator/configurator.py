@@ -1399,16 +1399,26 @@ def cif_to_pdb_atoms(cif_path: str, pdb_path: str) -> bool:
                 atom_field = f" {atom_name:<3s}"
             else:
                 atom_field = f"{atom_name:<4s}"
-            # The space between atom_field and comp_id is the altLoc column (17). Without
-            # it every field from resName on sat one column left of where the PDB format
-            # puts it, so this project's own extract_sequence_from_pdb read the chain ID
-            # out of the residue number and returned None for the converted file, and
-            # available_chains() returned [] for essentially every mmCIF. It also ate the
-            # sign of any coordinate filling all eight columns (-123.456 came back
-            # +123.456), and it would have silently defeated prepare_target_pdb below,
-            # which reads this converted PDB for a CIF target.
+            # Column 17 is altLoc, and it has to carry _atom_site.label_alt_id rather than
+            # always a space. prepare_target_pdb keeps only `line[16].strip() in ("", "A")`,
+            # so writing a blank here made every alternate conformer look like an ordinary
+            # atom and the filter had nothing to drop: an alternate-conformation residue
+            # came through as one residue with TWO of each atom. Nothing reports that --
+            # residue count, sequence and viewers all look right -- and it breaks whatever
+            # counts atoms and residues separately downstream. Measured 2026-12-17: a
+            # target chain of 141 residues carried 150 CA atoms, and RFD3 (token axis
+            # per residue, ref_pos gathered per atom) died on "size of tensor a (166) must
+            # match the size of tensor b (175)" -- the offset being the extra conformers.
+            # mmCIF writes "." or "?" for "no alternate conformation"; both mean blank.
+            alt = row[col["label_alt_id"]].strip("'\"") if "label_alt_id" in col else "."
+            alt_field = " " if alt in (".", "?", "") else alt[0]
+            # (The space that used to be hardcoded here was itself a fix: without any
+            # column 17 every field from resName on sat one column left, which made
+            # extract_sequence_from_pdb return None and available_chains() return [] for
+            # essentially every mmCIF, and ate the sign of a coordinate filling all eight
+            # columns.)
             line = (
-                f"{record}{serial:5d} {atom_field} {comp_id:>3s} {chain[0]:1s}{seq_id:4d}{ins:1s}   "
+                f"{record}{serial:5d} {atom_field}{alt_field}{comp_id:>3s} {chain[0]:1s}{seq_id:4d}{ins:1s}   "
                 f"{x:8.3f}{y:8.3f}{z:8.3f}{occ:6.2f}{bfac:6.2f}          {elem_str:>2s}  "
             )
             atom_lines.append(line)
