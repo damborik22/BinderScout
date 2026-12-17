@@ -72,3 +72,36 @@ def test_require_skips_a_base_that_lacks_the_named_file(tmp_path, monkeypatch):
     assert bp.find_conda_base(tmp_path / "repo", env) == shadow
     assert bp.find_conda_base(tmp_path / "repo", env, require="bin/conda") == good
     assert bp.find_conda_base(tmp_path / "repo", _env(tmp_path), require="bin/conda") is None
+
+
+def test_the_home_candidates_come_from_the_passed_environ_not_the_process(tmp_path, monkeypatch):
+    """`find_conda_base` takes an environ; the home lookup must read THAT, not os.environ.
+
+    It built the `~/miniforge3`-style candidates from `Path.home()`, which resolves against the
+    PROCESS environment however carefully a caller sanitised the dict it passed. No shipped caller
+    passes an explicit environ, so nothing was broken in production -- but it made the function
+    host-dependent, and it is why
+    `test_require_skips_a_base_that_lacks_the_named_file` passed on a box whose conda lives in the
+    checkout and FAILED on every box with a real `~/miniforge3` (measured on two machines
+    2026-12-17). A test that only passes where the developer happens to work is not a test.
+    """
+    monkeypatch.setattr(bp, "_FIXED_SYSTEM_DIRS", ())
+    process_home = tmp_path / "process_home"
+    real = _fake_base(process_home / "miniforge3")
+    (real / "bin" / "conda").write_text("#!/bin/sh\n")
+    monkeypatch.setenv("HOME", str(process_home))  # what Path.home() would answer
+
+    # The caller hands us a different home, which holds no conda at all.
+    given = {"HOME": str(tmp_path / "given_home"), "PATH": ""}
+    assert bp.find_conda_base(tmp_path / "repo", given, require="bin/conda") is None
+
+
+def test_a_base_under_the_passed_homes_usual_names_is_still_found(tmp_path, monkeypatch):
+    """The other direction: honouring the dict must not stop the home candidates working."""
+    monkeypatch.setattr(bp, "_FIXED_SYSTEM_DIRS", ())
+    monkeypatch.setenv("HOME", str(tmp_path / "irrelevant"))
+    given_home = tmp_path / "given_home"
+    base = _fake_base(given_home / "mambaforge")
+    (base / "bin" / "conda").write_text("#!/bin/sh\n")
+    env = {"HOME": str(given_home), "PATH": ""}
+    assert bp.find_conda_base(tmp_path / "repo", env, require="bin/conda") == base

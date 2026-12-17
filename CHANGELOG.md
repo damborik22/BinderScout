@@ -15,6 +15,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **`find_conda_base` read the process environment for its home candidates while accepting an
+  `environ` argument, which made it answer differently on each box (2026-12-17).** Found because
+  `tests/test_one_conda_discovery.py::test_require_skips_a_base_that_lacks_the_named_file` passed
+  here and failed on two fleet machines. It is the only test in that file that never sets `HOME`,
+  and it did not need to: the home candidates (`~/miniforge3`, `~/mambaforge`, …) came from
+  `Path.home()`, which resolves against `os.environ` however carefully a caller sanitised the dict
+  it passed. On a box whose conda lives in the checkout there is no `~/miniforge3` and the
+  assertion held; on every box with one it found that base and the assertion failed. Reproduced
+  locally by running the suite under a stand-in `HOME`, which fails the same test. **No shipped
+  caller passes an explicit `environ`**, so production behaviour is unchanged — `env` is
+  `os.environ` there — but the parameter was a half-measure that no test could pin. The home now
+  comes from `env["HOME"]` when it is set, falling back to `Path.home()`. Two tests added, and
+  reverting the line fails three.
+
 - **`--verify` called the DEFAULT refold engine broken on every GPU-less host, and the fleet
   re-measurement that found it corrected two claims in `CLAUDE.md` (2026-12-17).** Surfaced while
   bringing all four machines to HEAD and auditing every tool on each.

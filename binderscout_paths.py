@@ -63,11 +63,20 @@ def find_conda_base(
         found = shutil.which(tool, path=env.get("PATH"))
         if found:
             candidates.append(Path(found).resolve().parent.parent)
-    try:
-        home = Path.home()
+    # The home candidates come from the environ we were GIVEN, not from the process: Path.home()
+    # resolves against os.environ however carefully a caller sanitised the dict it passed, which
+    # made this function answer differently on each box. No shipped caller passes an explicit
+    # environ, so production behaviour is unchanged (env is os.environ there) -- but a test could
+    # not pin the home candidates, and one of them passed only on a machine whose conda lives in
+    # the checkout. Pinned by tests/test_one_conda_discovery.py.
+    home: Path | None = Path(env["HOME"]).expanduser() if env.get("HOME") else None
+    if home is None:
+        try:
+            home = Path.home()
+        except RuntimeError:  # no resolvable home directory
+            home = None
+    if home is not None:
         candidates.extend(home / name for name in _FIXED_HOME_NAMES)
-    except RuntimeError:  # no resolvable home directory
-        pass
     candidates.extend(Path(p) for p in _FIXED_SYSTEM_DIRS)
     for base in candidates:
         if _is_base(base, require):
